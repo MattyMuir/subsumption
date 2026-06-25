@@ -26,12 +26,20 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
 		patternLut.resize(1ULL << n);
 }
 
-SubsumptionResult TableSolver::Solve()
+SubsumptionResult TableSolver::Solve(size_t maxSearches_)
 {
 	if (EarlyReject()) return DoesntSubsume;
 
-	bool result = Search();
-	return result ? DoesSubsume : DoesntSubsume;
+	maxSearches = maxSearches_ ? maxSearches_ : std::numeric_limits<size_t>::max();
+	try
+	{
+		bool result = Search();
+		return result ? DoesSubsume : DoesntSubsume;
+	}
+	catch (const SearchLimitReached&)
+	{
+		return Unknown;
+	}
 }
 
 bool TableSolver::EarlyReject()
@@ -96,7 +104,7 @@ void TableSolver::Unassign(uint8_t dst)
 
 bool TableSolver::IsValidPermutation()
 {
-	// Get a mask of all destination bits assigned so far (and the candidate position)
+	// Get a mask of all destination bits assigned so far
 	uint64_t dstMask = 0;
 	for (uint8_t i = 0; i < n; i++)
 		if (DestUsed(i))
@@ -109,7 +117,7 @@ bool TableSolver::IsValidPermutation()
 		bPatterns[bitCount][bx & dstMask]++;
 	}
 
-	// Check if every element of a has matching patterns
+	// Check if every element of 'a' has a matching pattern
 	bool isValid = true;
 	for (uint64_t ax : a)
 	{
@@ -136,6 +144,10 @@ bool TableSolver::Search()
 {
 	// Base case: all positions assigned
 	if (numAssigned == n) return true;
+
+	// Check if search limit has been reached
+	if (++numSearches >= maxSearches)
+		throw SearchLimitReached{};
 
 	uint8_t src = PickBranchPosition();
 

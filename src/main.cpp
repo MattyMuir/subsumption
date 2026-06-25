@@ -88,7 +88,34 @@ void Profile()
 	STOP_LOG(t);
 }
 
+void SuccessRateTest()
+{
+	uint8_t n = 14;
+	size_t size = 14;
+	size_t maxSearches = 0;
+
+	size_t total = 0, successful = 0;
+	for (;;)
+	{
+		Network aNet = RandomNetwork(n, size + 8);
+		Network bNet = RandomNetwork(n, size);
+
+		OutputSet a = GetOutputs(aNet, n);
+		OutputSet b = GetOutputs(bNet, n);
+		if (a.Size() > b.Size()) continue;
+
+		TableSolver solver{ a, b, n };
+		SubsumptionResult result = solver.Solve(maxSearches);
+
+		total++;
+		if (result != Unknown)
+			successful++;
+
+		std::println("Success Rate: {}%", (double)successful / total * 100.0);
+	}
+}
+
 int main()
 {
-	SpeedTest();
+	SuccessRateTest();
 }
