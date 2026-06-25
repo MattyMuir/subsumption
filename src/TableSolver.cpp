@@ -1,0 +1,148 @@
+#include "TableSolver.h"
+
+#include <algorithm>
+#include <bit>
+
+TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
+	: a(a_), b(b_), n(n_), domains(n), perm(n, Unassigned), bPatterns(n + 1)
+{
+	// Compute column sums
+	std::vector<uint32_t> aColumnSum(n), bColumnSum(n);
+	for (uint64_t ax : a)
+		for (uint8_t bi = 0; bi < n; bi++)
+			aColumnSum[bi] += (ax >> bi) & 1;
+	for (uint64_t bx : b)
+		for (uint8_t bi = 0; bi < n; bi++)
+			bColumnSum[bi] += (bx >> bi) & 1;
+
+	// Compute domains using the column sums
+	for (uint8_t src = 0; src < n; src++)
+		for (uint8_t dst = 0; dst < n; dst++)
+			if (aColumnSum[src] <= bColumnSum[dst])
+				domains[src].push_back(dst);
+
+	// Initialize pattern LUTs
+	for (std::vector<uint32_t>& patternLut : bPatterns)
+		patternLut.resize(1ULL << n);
+}
+
+SubsumptionResult TableSolver::Solve()
+{
+	bool result = Search();
+	return result ? DoesSubsume : DoesntSubsume;
+}
+
+uint8_t TableSolver::PickBranchPosition()
+{
+	// Pick the source location with the fewest remaining destinations in its domain
+	uint8_t bestSrc = 0;
+	size_t fewestDest = n + 1;
+	for (uint8_t src = 0; src < n; src++)
+	{
+		if (SourceUsed(src)) continue;
+
+		// Count unused destinations for this src
+		size_t numDest = 0;
+		for (uint8_t dst : domains[src])
+			if (!DestUsed(dst))
+				numDest++;
+
+		// Update best
+		if (numDest < fewestDest)
+		{
+			bestSrc = src;
+			fewestDest = numDest;
+		}
+	}
+
+	return bestSrc;
+}
+
+bool TableSolver::SourceUsed(uint8_t src)
+{
+	return std::ranges::contains(perm, src);
+}
+
+bool TableSolver::DestUsed(uint8_t dst)
+{
+	return perm[dst] != Unassigned;
+}
+
+void TableSolver::Assign(uint8_t src, uint8_t dst)
+{
+	perm[dst] = src;
+	numAssigned++;
+}
+
+void TableSolver::Unassign(uint8_t dst)
+{
+	perm[dst] = Unassigned;
+	numAssigned--;
+}
+
+bool TableSolver::IsValidAssignment(uint8_t src, uint8_t dst)
+{
+	// Get a mask of all destination bits assigned so far (and the candidate position)
+	uint64_t dstMask = 0;
+	for (uint8_t i = 0; i < n; i++)
+		if (DestUsed(i))
+			dstMask |= 1ULL << i;
+
+	// Insert elements of b into the LUTs
+	for (uint64_t bx : b)
+	{
+		uint64_t bitCount = std::popcount(bx);
+		bPatterns[bitCount][bx & dstMask]++;
+	}
+
+	// Check if every element of a has matching patterns
+	bool isValid = true;
+	for (uint64_t ax : a)
+	{
+		uint64_t bitCount = std::popcount(ax);
+		uint64_t permuted = Permute(ax, perm) & dstMask;
+		if (!bPatterns[bitCount][permuted])
+		{
+			isValid = false;
+			break;
+		}
+	}
+
+	// Reset the LUTs
+	for (uint64_t bx : b)
+	{
+		uint64_t bitCount = std::popcount(bx);
+		bPatterns[bitCount][bx & dstMask] = 0;
+	}
+
+	return isValid;
+}
+
+bool TableSolver::Search()
+{
+	// Base case: all positions assigned
+	if (numAssigned == n) return true;
+
+	uint8_t src = PickBranchPosition();
+
+	for (uint8_t dst : domains[src])
+	{
+		if (DestUsed(dst)) continue;
+
+		// Make the assignment
+		Assign(src, dst);
+
+		// Check if the assignment is valid
+		bool isValid = IsValidAssignment(src, dst);
+		if (!isValid) { Unassign(dst); continue; }
+
+		// Recurse
+		if (Search())
+			return true;
+
+		// This assignment failed, undo it
+		Unassign(dst);
+	}
+
+	return false;
+}
