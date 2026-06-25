@@ -29,11 +29,12 @@ protected:
 	uint8_t numAssigned = 0;
 	std::vector<std::vector<uint32_t>> bPatterns;
 
+	bool EarlyReject();
 	uint8_t PickBranchPosition();
 	bool SourceUsed(uint8_t src);
 	bool DestUsed(uint8_t dst);
 	void Assign(uint8_t src, uint8_t dst);
 	void Unassign(uint8_t dst);
-	bool IsValidAssignment(uint8_t src, uint8_t dst);
+	bool IsValidPermutation();
 	bool Search();
 };

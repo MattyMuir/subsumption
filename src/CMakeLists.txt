@@ -1,7 +1,7 @@
 ﻿# EXECUTABLE PROJECT - Subsumption
 
 # === Create Executable ===
-add_executable(Subsumption "main.cpp" "ClaudeSolver.h" "ClaudeSolver.cpp" "SubsumptionResult.h" "NaiveSolver.h" "NaiveSolver.cpp"   "TableSolver.h" "TableSolver.cpp" "Timer.h")
+add_executable(Subsumption "main.cpp"   "SubsumptionResult.h" "NaiveSolver.h" "NaiveSolver.cpp"   "TableSolver.h" "TableSolver.cpp" "Timer.h")
 
 # === Libraries ===
 find_package(sortnetutils REQUIRED)

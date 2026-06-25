@@ -6,7 +6,6 @@
 #include "Timer.h"
 #include "TableSolver.h"
 #include "NaiveSolver.h"
-#include "ClaudeSolver.h"
 
 Network RandomNetwork(uint8_t n, size_t size)
 {
@@ -25,27 +24,14 @@ Network RandomNetwork(uint8_t n, size_t size)
 	return network;
 }
 
-void SimpleTest()
+void CorrectnessTest()
 {
-	uint8_t n = 3;
-	std::vector<uint64_t> aVec{ 0b011, 0b001, 0b111 };
-	std::vector<uint64_t> bVec{ 0b011, 0b101, 0b010, 0b111 };
-
-	OutputSet a{ n, aVec };
-	OutputSet b{ n, bVec };
-
-	TableSolver solver{ a, b, n };
-	SubsumptionResult result = solver.Solve();
-}
-
-void RandomTest()
-{
-	uint8_t n = 5;
+	uint8_t n = 8;
 	size_t size = 10;
 
 	for (;;)
 	{
-		Network aNet = RandomNetwork(n, size);
+		Network aNet = RandomNetwork(n, size + 5);
 		Network bNet = RandomNetwork(n, size);
 
 		OutputSet a = GetOutputs(aNet, n);
@@ -69,20 +55,20 @@ void RandomTest()
 
 void SpeedTest()
 {
-	uint8_t n = 14;
-	size_t size = 14;
+	uint8_t n = 9;
+	size_t size = 9;
 
 	for (;;)
 	{
-		Network aNet = RandomNetwork(n, size + 5);
+		Network aNet = RandomNetwork(n, size + 3);
 		Network bNet = RandomNetwork(n, size);
 
 		OutputSet a = GetOutputs(aNet, n);
 		OutputSet b = GetOutputs(bNet, n);
 
 		Timer t;
-		TableSolver solver2{ a, b, n };
-		SubsumptionResult result2 = solver2.Solve();
+		NaiveSolver solver{ a, b, n };
+		solver.Solve();
 		t.Stop(true);
 	}
 }
@@ -97,12 +83,12 @@ void Profile()
 	OutputSet b = GetOutputs(bNet, n);
 
 	TIMER(t);
-	ClaudeSolver solver{ a, b, n };
-	SubsumptionResult result2 = solver.Solve(std::chrono::milliseconds{ 100*1000 });
+	TableSolver solver{ a, b, n };
+	solver.Solve();
 	STOP_LOG(t);
 }
 
 int main()
 {
-	Profile();
+	SpeedTest();
 }

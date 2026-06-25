@@ -18,7 +18,8 @@ readability-*,
 -readability-redundant-access-specifiers,
 -performance-unnecessary-value-param,
 -readability-avoid-return-with-void-value,
--readability-avoid-unconditional-preprocessor-if
+-readability-avoid-unconditional-preprocessor-if,
+-readability-use-anyofallof
 '
 
 CheckOptions:

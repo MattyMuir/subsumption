@@ -28,8 +28,22 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
 
 SubsumptionResult TableSolver::Solve()
 {
+	if (EarlyReject()) return DoesntSubsume;
+
 	bool result = Search();
 	return result ? DoesSubsume : DoesntSubsume;
+}
+
+bool TableSolver::EarlyReject()
+{
+	if (a.Size() > b.Size())
+		return true;
+	
+	for (const auto& domain : domains)
+		if (domain.empty())
+			return true;
+
+	return false;
 }
 
 uint8_t TableSolver::PickBranchPosition()
@@ -80,7 +94,7 @@ void TableSolver::Unassign(uint8_t dst)
 	numAssigned--;
 }
 
-bool TableSolver::IsValidAssignment(uint8_t src, uint8_t dst)
+bool TableSolver::IsValidPermutation()
 {
 	// Get a mask of all destination bits assigned so far (and the candidate position)
 	uint64_t dstMask = 0;
@@ -133,7 +147,7 @@ bool TableSolver::Search()
 		Assign(src, dst);
 
 		// Check if the assignment is valid
-		bool isValid = IsValidAssignment(src, dst);
+		bool isValid = IsValidPermutation();
 		if (!isValid) { Unassign(dst); continue; }
 
 		// Recurse
