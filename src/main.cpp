@@ -117,5 +117,5 @@ void SuccessRateTest()
 
 int main()
 {
-	SuccessRateTest();
+	Profile();
 }

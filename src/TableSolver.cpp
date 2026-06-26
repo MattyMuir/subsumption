@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <bit>
 
+#include <immintrin.h>
+
 TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
 	: a(a_), b(b_), n(n_), domains(n), perm(n, Unassigned), bPatterns(n + 1)
 {
@@ -114,7 +116,7 @@ bool TableSolver::IsValidPermutation()
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		bPatterns[bitCount][bx & dstMask]++;
+		bPatterns[bitCount][_pext_u64(bx, dstMask)]++;
 	}
 
 	// Check if every element of 'a' has a matching pattern
@@ -122,8 +124,8 @@ bool TableSolver::IsValidPermutation()
 	for (uint64_t ax : a)
 	{
 		uint64_t bitCount = std::popcount(ax);
-		uint64_t permuted = Permute(ax, perm) & dstMask;
-		if (!bPatterns[bitCount][permuted])
+		uint64_t permuted = Permute(ax, perm);
+		if (!bPatterns[bitCount][_pext_u64(permuted, dstMask)])
 		{
 			isValid = false;
 			break;
@@ -134,7 +136,7 @@ bool TableSolver::IsValidPermutation()
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		bPatterns[bitCount][bx & dstMask] = 0;
+		bPatterns[bitCount][_pext_u64(bx, dstMask)] = 0;
 	}
 
 	return isValid;
