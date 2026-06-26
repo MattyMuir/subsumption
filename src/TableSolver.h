@@ -23,22 +23,26 @@ protected:
 	size_t maxSearches;
 
 	// === Constant State ===
-	// domains[src] stores a list of valid destinations that 'src' can be mapped to under permutation
-	std::vector<std::vector<uint8_t>> domains;
+	// domains[src] stores a mask of destination bits that 'src' can be mapped to under permutation
+	std::vector<uint64_t> initialDomains;
 
-	// === Backtrack State ===
+	// === Search State ===
 	// Working permutation using the 'gather' convention
 	std::vector<uint8_t> perm;
 	uint8_t numAssigned = 0;
-	std::vector<std::vector<uint32_t>> bPatterns;
+	// Counts the number of each pattern, in unary (to avoid overflow)
+	std::vector<std::vector<uint8_t>> patternCounts;
+	// Stores a representative element in b for each pattern
+	std::vector<std::vector<uint64_t>> patternSources;
 	size_t numSearches = 0;
 
 	bool EarlyReject();
-	uint8_t PickBranchPosition();
+	uint8_t PickBranchPosition(const std::vector<uint64_t>& domains);
 	bool SourceUsed(uint8_t src);
 	bool DestUsed(uint8_t dst);
 	void Assign(uint8_t src, uint8_t dst);
 	void Unassign(uint8_t dst);
-	bool IsValidPermutation();
-	bool Search();
+	void FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx);
+	bool IsValidPermutation(std::vector<uint64_t>& domains);
+	bool Search(const std::vector<uint64_t>& domains);
 };

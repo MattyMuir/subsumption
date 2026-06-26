@@ -6,7 +6,7 @@
 #include <immintrin.h>
 
 TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
-	: a(a_), b(b_), n(n_), domains(n), perm(n, Unassigned), bPatterns(n + 1)
+	: a(a_), b(b_), n(n_), initialDomains(n), perm(n, Unassigned), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Compute column sums
 	std::vector<uint32_t> aColumnSum(n), bColumnSum(n);
@@ -21,11 +21,14 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
 	for (uint8_t src = 0; src < n; src++)
 		for (uint8_t dst = 0; dst < n; dst++)
 			if (aColumnSum[src] <= bColumnSum[dst])
-				domains[src].push_back(dst);
+				initialDomains[src] |= 1ULL << dst;
 
 	// Initialize pattern LUTs
-	for (std::vector<uint32_t>& patternLut : bPatterns)
-		patternLut.resize(1ULL << n);
+	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
+	{
+		patternCounts[bitCount].resize(1ULL << n);
+		patternSources[bitCount].resize(1ULL << n);
+	}
 }
 
 SubsumptionResult TableSolver::Solve(size_t maxSearches_)
@@ -35,7 +38,7 @@ SubsumptionResult TableSolver::Solve(size_t maxSearches_)
 	maxSearches = maxSearches_ ? maxSearches_ : std::numeric_limits<size_t>::max();
 	try
 	{
-		bool result = Search();
+		bool result = Search(initialDomains);
 		return result ? DoesSubsume : DoesntSubsume;
 	}
 	catch (const SearchLimitReached&)
@@ -49,14 +52,14 @@ bool TableSolver::EarlyReject()
 	if (a.Size() > b.Size())
 		return true;
 	
-	for (const auto& domain : domains)
-		if (domain.empty())
+	for (const auto& domain : initialDomains)
+		if (!domain)
 			return true;
 
 	return false;
 }
 
-uint8_t TableSolver::PickBranchPosition()
+uint8_t TableSolver::PickBranchPosition(const std::vector<uint64_t>& domains)
 {
 	// Pick the source location with the fewest remaining destinations in its domain
 	uint8_t bestSrc = 0;
@@ -67,8 +70,8 @@ uint8_t TableSolver::PickBranchPosition()
 
 		// Count unused destinations for this src
 		size_t numDest = 0;
-		for (uint8_t dst : domains[src])
-			if (!DestUsed(dst))
+		for (uint8_t dst = 0; dst < n; dst++)
+			if (((domains[src] >> dst) & 1) && !DestUsed(dst))
 				numDest++;
 
 		// Update best
@@ -104,7 +107,20 @@ void TableSolver::Unassign(uint8_t dst)
 	numAssigned--;
 }
 
-bool TableSolver::IsValidPermutation()
+void TableSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx)
+{
+	for (uint8_t src = 0; src < n; src++)
+	{
+		// Takes the bit at position 'src' and broadcasts it to every bit
+		uint64_t srcBitmask = ((~ax >> src) & 1ULL) - 1;
+
+		// Clears the domain mask where the bits differ
+		uint64_t equalMask = ~(srcBitmask ^ bx);
+		domains[src] &= equalMask;
+	}
+}
+
+bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 {
 	// Get a mask of all destination bits assigned so far
 	uint64_t dstMask = 0;
@@ -116,7 +132,10 @@ bool TableSolver::IsValidPermutation()
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		bPatterns[bitCount][_pext_u64(bx, dstMask)]++;
+		uint64_t pattern = _pext_u64(bx, dstMask);
+		uint8_t& patternCount = patternCounts[bitCount][pattern];
+		patternCount = (patternCount << 1) | 1; // Unary increment to avoid overflow
+		patternSources[bitCount][pattern] = bx;
 	}
 
 	// Check if every element of 'a' has a matching pattern
@@ -124,25 +143,31 @@ bool TableSolver::IsValidPermutation()
 	for (uint64_t ax : a)
 	{
 		uint64_t bitCount = std::popcount(ax);
-		uint64_t permuted = Permute(ax, perm);
-		if (!bPatterns[bitCount][_pext_u64(permuted, dstMask)])
+		uint64_t pattern = _pext_u64(Permute(ax, perm), dstMask);
+		uint8_t patternCount = patternCounts[bitCount][pattern];
+
+		if (!patternCount)
 		{
 			isValid = false;
 			break;
 		}
+
+		// If this element in 'a' has a unique remaining element in 'b' that it can map to, filter the domains
+		if (patternCount == 1)
+			FilterDomains(domains, ax, patternSources[bitCount][pattern]);
 	}
 
 	// Reset the LUTs
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		bPatterns[bitCount][_pext_u64(bx, dstMask)] = 0;
+		patternCounts[bitCount][_pext_u64(bx, dstMask)] = 0;
 	}
 
 	return isValid;
 }
 
-bool TableSolver::Search()
+bool TableSolver::Search(const std::vector<uint64_t>& domains)
 {
 	// Base case: all positions assigned
 	if (numAssigned == n) return true;
@@ -151,21 +176,23 @@ bool TableSolver::Search()
 	if (++numSearches >= maxSearches)
 		throw SearchLimitReached{};
 
-	uint8_t src = PickBranchPosition();
+	uint8_t src = PickBranchPosition(domains);
 
-	for (uint8_t dst : domains[src])
+	for (uint8_t dst = 0; dst < n; dst++)
 	{
+		if (~domains[src] & (1ULL << dst)) continue;
 		if (DestUsed(dst)) continue;
 
 		// Make the assignment
 		Assign(src, dst);
 
 		// Check if the assignment is valid
-		bool isValid = IsValidPermutation();
+		std::vector<uint64_t> newDomains{ domains };
+		bool isValid = IsValidPermutation(newDomains);
 		if (!isValid) { Unassign(dst); continue; }
 
 		// Recurse
-		if (Search())
+		if (Search(newDomains))
 			return true;
 
 		// This assignment failed, undo it
