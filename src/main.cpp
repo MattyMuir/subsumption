@@ -1,5 +1,6 @@
 ﻿#include <print>
 #include <random>
+#include <fstream>
 
 #include <sortnetutils.h>
 
@@ -7,47 +8,31 @@
 #include "TableSolver.h"
 #include "NaiveSolver.h"
 
-Network RandomNetwork(uint8_t n, size_t size)
-{
-	std::vector<CE> alphabet;
-	for (uint8_t i = 0; i + 1 < n; i++)
-		for (uint8_t j = i + 1; j < n; j++)
-			alphabet.push_back({ i, j });
-
-	static std::mt19937_64 gen{ 1 };
-	std::uniform_int_distribution<size_t> dist{ 0, alphabet.size() - 1 };
-
-	Network network;
-	for (size_t i = 0; i < size; i++)
-		network.push_back(alphabet[dist(gen)]);
-
-	return network;
-}
-
 void CorrectnessTest()
 {
 	uint8_t n = 8;
-	size_t size = 10;
+	size_t depth = 2;
 
 	for (;;)
 	{
-		Network aNet = RandomNetwork(n, size + 5);
-		Network bNet = RandomNetwork(n, size);
+		Network aNet = RandomNetworkLayered(n, depth, true);
+		Network bNet = RandomNetworkLayered(n, depth, true);
 
 		OutputSet a = GetOutputs(aNet, n);
 		OutputSet b = GetOutputs(bNet, n);
 
-		NaiveSolver naiveSolver{ a, b, n };
-		SubsumptionResult naiveResult = naiveSolver.Solve();
+		NaiveSolver solver1{ a, b, n, false };
+		SubsumptionResult result1 = solver1.Solve();
 
-		TableSolver TableSolver{ a, b, n };
-		SubsumptionResult tableResult = TableSolver.Solve();
+		NaiveSolver solver2{ a, b, n, true };
+		SubsumptionResult result2 = solver2.Solve();
 
-		std::println("{} {}", naiveResult == DoesSubsume, tableResult == DoesSubsume);
-		if (naiveResult != tableResult)
+		std::println("{} {}", result1 == DoesSubsume, result2 == DoesSubsume);
+		if (result1 != result2)
 		{
 			std::println("{}", aNet);
 			std::println("{}", bNet);
+			std::println("Symmetric: {} {}", IsSymmetric(aNet, n), IsSymmetric(bNet, n));
 			break;
 		}
 	}
@@ -60,8 +45,8 @@ void SpeedTest()
 
 	for (;;)
 	{
-		Network aNet = RandomNetwork(n, size + 3);
-		Network bNet = RandomNetwork(n, size);
+		Network aNet = RandomNetworkSized(n, size + 3, false);
+		Network bNet = RandomNetworkSized(n, size, false);
 
 		OutputSet a = GetOutputs(aNet, n);
 		OutputSet b = GetOutputs(bNet, n);
@@ -95,17 +80,39 @@ void Profile()
 	STOP_LOG(t);
 }
 
+std::vector<Network> LoadPrefixFile(const std::string& filepath)
+{
+	std::vector<Network> prefixes;
+
+	std::ifstream file{ filepath };
+	std::string line;
+	while (std::getline(file, line))
+		prefixes.push_back(ParseNetwork(line));
+
+	return prefixes;
+}
+
+template <typename Ty>
+const Ty& PickRandom(const std::vector<Ty>& vec)
+{
+	static std::mt19937_64 gen{ std::random_device{}() };
+	std::uniform_int_distribution<size_t> dist{ 0, vec.size() - 1 };
+	return vec[dist(gen)];
+}
+
 void SuccessRateTest()
 {
-	uint8_t n = 14;
-	size_t size = 14;
-	size_t maxSearches = 0;
+	uint8_t n = 18;
+	size_t maxSearches = 2000;
+
+	auto allPrefixes = LoadPrefixFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\sym_18_2.txt");
+	auto allLayers = GetAllLayers(n, true);
 
 	size_t total = 0, successful = 0;
 	for (;;)
 	{
-		Network aNet = RandomNetwork(n, size + 8);
-		Network bNet = RandomNetwork(n, size);
+		Network aNet = Concatenate(PickRandom(allPrefixes), PickRandom(allLayers));
+		Network bNet = Concatenate(PickRandom(allPrefixes), PickRandom(allLayers));
 
 		OutputSet a = GetOutputs(aNet, n);
 		OutputSet b = GetOutputs(bNet, n);
@@ -118,12 +125,13 @@ void SuccessRateTest()
 		if (result != Unknown)
 			successful++;
 
-		std::println("Success Rate: {}%", (double)successful / total * 100.0);
+		std::println("Success Rate: {:.3f}%", (double)successful / total * 100.0);
+		//std::println("Subsumes: {}", result == DoesSubsume);
+		//std::println("{} {}", a.Size(), b.Size());
 	}
 }
 
 int main()
 {
 	CorrectnessTest();
-	Profile();
 }
