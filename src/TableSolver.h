@@ -12,7 +12,7 @@ protected:
 	class SearchLimitReached {};
 
 public:
-	TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_);
+	TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, bool symmetric_);
 
 	SubsumptionResult Solve(size_t maxSearches_ = 0);
 
@@ -21,6 +21,7 @@ protected:
 	OutputSet a, b;
 	uint8_t n;
 	size_t maxSearches;
+	bool symmetric;
 
 	// === Constant State ===
 	// domains[src] stores a mask of destination bits that 'src' can be mapped to under permutation
@@ -29,7 +30,6 @@ protected:
 	// === Search State ===
 	// Working permutation using the 'gather' convention
 	std::vector<uint8_t> perm;
-	uint8_t numAssigned = 0;
 	// Counts the number of each pattern, in unary (to avoid overflow)
 	std::vector<std::vector<uint8_t>> patternCounts;
 	// Stores a representative element in b for each pattern
@@ -42,6 +42,7 @@ protected:
 	bool DestUsed(uint8_t dst);
 	void Assign(uint8_t src, uint8_t dst);
 	void Unassign(uint8_t dst);
+	uint64_t ReverseBits(uint64_t x);
 	void FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx);
 	bool IsValidPermutation(std::vector<uint64_t>& domains);
 	bool Search(const std::vector<uint64_t>& domains);

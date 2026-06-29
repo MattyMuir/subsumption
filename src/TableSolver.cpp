@@ -5,8 +5,9 @@
 
 #include <immintrin.h>
 
-TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
-	: a(a_), b(b_), n(n_), initialDomains(n), perm(n, Unassigned), patternCounts(n + 1), patternSources(n + 1)
+TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, bool symmetric_)
+	: a(a_), b(b_), n(n_), symmetric(symmetric_),
+	initialDomains(n, (uint64_t)-1), perm(n, Unassigned), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Compute column sums
 	std::vector<uint32_t> aColumnSum(n), bColumnSum(n);
@@ -19,9 +20,16 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_)
 
 	// Compute domains using the column sums
 	for (uint8_t src = 0; src < n; src++)
+	{
 		for (uint8_t dst = 0; dst < n; dst++)
-			if (aColumnSum[src] <= bColumnSum[dst])
-				initialDomains[src] |= 1ULL << dst;
+		{
+			if (aColumnSum[src] > bColumnSum[dst])
+			{
+				initialDomains[src] &= ~(1ULL << dst);
+				if (symmetric) initialDomains[n - 1 - src] &= ~(1ULL << (n - 1 - dst));
+			}
+		}
+	}
 
 	// Initialize pattern LUTs
 	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
@@ -98,13 +106,23 @@ bool TableSolver::DestUsed(uint8_t dst)
 void TableSolver::Assign(uint8_t src, uint8_t dst)
 {
 	perm[dst] = src;
-	numAssigned++;
+	if (symmetric) perm[n - 1 - dst] = n - 1 - src;
 }
 
 void TableSolver::Unassign(uint8_t dst)
 {
 	perm[dst] = Unassigned;
-	numAssigned--;
+	if (symmetric) perm[n - 1 - dst] = Unassigned;
+}
+
+uint64_t TableSolver::ReverseBits(uint64_t x)
+{
+	x = __builtin_bswap64(x);
+	x = ((x >> 1) & 0x5555555555555555ULL) | ((x & 0x5555555555555555ULL) << 1);
+	x = ((x >> 2) & 0x3333333333333333ULL) | ((x & 0x3333333333333333ULL) << 2);
+	x = ((x >> 4) & 0x0F0F0F0F0F0F0F0FULL) | ((x & 0x0F0F0F0F0F0F0F0FULL) << 4);
+	x >>= (64 - n);
+	return x;
 }
 
 void TableSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx)
@@ -117,6 +135,7 @@ void TableSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uin
 		// Clears the domain mask where the bits differ
 		uint64_t equalMask = ~(srcBitmask ^ bx);
 		domains[src] &= equalMask;
+		if (symmetric) domains[n - 1 - src] &= ReverseBits(equalMask);
 	}
 }
 
@@ -170,7 +189,7 @@ bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 bool TableSolver::Search(const std::vector<uint64_t>& domains)
 {
 	// Base case: all positions assigned
-	if (numAssigned == n) return true;
+	if (!std::ranges::contains(perm, Unassigned)) return true;
 
 	// Check if search limit has been reached
 	if (++numSearches >= maxSearches)

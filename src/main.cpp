@@ -11,20 +11,21 @@
 void CorrectnessTest()
 {
 	uint8_t n = 8;
+	bool symmetric = true;
 	size_t depth = 2;
 
 	for (;;)
 	{
-		Network aNet = RandomNetworkLayered(n, depth, true);
-		Network bNet = RandomNetworkLayered(n, depth, true);
+		Network aNet = RandomNetworkLayered(n, depth, symmetric);
+		Network bNet = RandomNetworkLayered(n, depth, symmetric);
 
 		OutputSet a = GetOutputs(aNet, n);
 		OutputSet b = GetOutputs(bNet, n);
 
-		NaiveSolver solver1{ a, b, n, false };
+		NaiveSolver solver1{ a, b, n, symmetric };
 		SubsumptionResult result1 = solver1.Solve();
 
-		NaiveSolver solver2{ a, b, n, true };
+		TableSolver solver2{ a, b, n, symmetric };
 		SubsumptionResult result2 = solver2.Solve();
 
 		std::println("{} {}", result1 == DoesSubsume, result2 == DoesSubsume);
@@ -52,7 +53,7 @@ void SpeedTest()
 		OutputSet b = GetOutputs(bNet, n);
 
 		Timer t;
-		TableSolver solver{ a, b, n };
+		TableSolver solver{ a, b, n, false };
 		solver.Solve();
 		t.Stop(true);
 
@@ -75,7 +76,7 @@ void Profile()
 	OutputSet b = GetOutputs(bNet, n);
 
 	TIMER(t);
-	TableSolver solver{ a, b, n };
+	TableSolver solver{ a, b, n, false };
 	solver.Solve();
 	STOP_LOG(t);
 }
@@ -118,7 +119,7 @@ void SuccessRateTest()
 		OutputSet b = GetOutputs(bNet, n);
 		if (a.Size() > b.Size()) continue;
 
-		TableSolver solver{ a, b, n };
+		TableSolver solver{ a, b, n, false };
 		SubsumptionResult result = solver.Solve(maxSearches);
 
 		total++;
