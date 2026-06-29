@@ -115,7 +115,7 @@ void TableSolver::Unassign(uint8_t dst)
 	if (symmetric) perm[n - 1 - dst] = Unassigned;
 }
 
-uint64_t TableSolver::ReverseBits(uint64_t x)
+uint64_t TableSolver::ReverseBits(uint64_t x) const
 {
 	x = __builtin_bswap64(x);
 	x = ((x >> 1) & 0x5555555555555555ULL) | ((x & 0x5555555555555555ULL) << 1);
