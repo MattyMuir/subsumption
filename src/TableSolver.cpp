@@ -23,7 +23,8 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, b
 	{
 		for (uint8_t dst = 0; dst < n; dst++)
 		{
-			if (aColumnSum[src] > bColumnSum[dst])
+			if (aColumnSum[src] > bColumnSum[dst]
+				|| a.Size() - aColumnSum[src] > b.Size() - bColumnSum[dst])
 			{
 				initialDomains[src] &= ~(1ULL << dst);
 				if (symmetric) initialDomains[n - 1 - src] &= ~(1ULL << (n - 1 - dst));
