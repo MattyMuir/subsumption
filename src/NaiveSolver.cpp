@@ -13,12 +13,12 @@ SubsumptionResult NaiveSolver::Solve()
 
 SubsumptionResult NaiveSolver::SolveUnsym()
 {
-    std::vector<uint8_t> perm(n);
+    Permutation perm(n);
     std::iota(perm.begin(), perm.end(), 0);
     do
     {
         for (uint64_t ax : a)
-            if (!b.Contains(Permute(ax, perm)))
+            if (!b.Contains(perm(ax)))
                 goto next_perm;
 
         return DoesSubsume;
@@ -28,10 +28,10 @@ next_perm:
     return DoesntSubsume;
 }
 
-static inline std::vector<uint8_t> SymmetricExpand(const std::vector<uint8_t>& halfPerm)
+static inline Permutation SymmetricExpand(const Permutation& halfPerm)
 {
 	uint8_t n = halfPerm.size() * 2;
-	std::vector<uint8_t> perm(halfPerm.size() * 2);
+	Permutation perm(halfPerm.size() * 2);
 	for (uint8_t dst = 0; dst < halfPerm.size(); dst++)
 	{
 		uint8_t src = halfPerm[dst];
@@ -44,13 +44,13 @@ static inline std::vector<uint8_t> SymmetricExpand(const std::vector<uint8_t>& h
 SubsumptionResult NaiveSolver::SolveSym()
 {
     uint8_t n2 = n / 2;
-    std::vector<uint8_t> sigma(n2);
+	Permutation sigma(n2);
     std::iota(sigma.begin(), sigma.end(), 0);
 	do
 	{
 		for (uint32_t orientMask = 0; orientMask < (1u << n2); orientMask++)
 		{
-			std::vector<uint8_t> halfPerm(n2);
+			Permutation halfPerm(n2);
 			for (uint8_t k = 0; k < n2; k++)
 			{
 				bool flip = (orientMask >> k) & 1;
@@ -59,9 +59,9 @@ SubsumptionResult NaiveSolver::SolveSym()
 				halfPerm[k] = flip ? hi : lo;
 			}
 
-			std::vector<uint8_t> perm = SymmetricExpand(halfPerm);
+			Permutation perm = SymmetricExpand(halfPerm);
 			for (uint64_t ax : a)
-				if (!b.Contains(Permute(ax, perm)))
+				if (!b.Contains(perm(ax)))
 					goto next_perm;
 
 			return DoesSubsume;

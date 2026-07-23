@@ -1,20 +1,37 @@
-#include "TableSolver.h"
+#include "SubsumptionSolver.h"
 
 #include <algorithm>
 #include <bit>
 
 #include <immintrin.h>
 
-TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, bool symmetric_)
-	: a(a_), b(b_), n(n_), symmetric(symmetric_),
+SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
+	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
 	initialDomains(n, (uint64_t)-1), perm(n, Unassigned), patternCounts(n + 1), patternSources(n + 1)
 {
+	// Initialize pattern LUTs
+	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
+	{
+		patternCounts[bitCount].resize(1ULL << n);
+		patternSources[bitCount].resize(1ULL << n);
+	}
+}
+
+SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_)
+{
+	// Reset all state
+	ResetSearchState();
+
+	// Assign parameters
+	a = &a_;
+	b = &b_;
+
 	// Compute column sums
 	std::vector<uint32_t> aColumnSum(n), bColumnSum(n);
-	for (uint64_t ax : a)
+	for (uint64_t ax : *a)
 		for (uint8_t bi = 0; bi < n; bi++)
 			aColumnSum[bi] += (ax >> bi) & 1;
-	for (uint64_t bx : b)
+	for (uint64_t bx : *b)
 		for (uint8_t bi = 0; bi < n; bi++)
 			bColumnSum[bi] += (bx >> bi) & 1;
 
@@ -24,7 +41,7 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, b
 		for (uint8_t dst = 0; dst < n; dst++)
 		{
 			if (aColumnSum[src] > bColumnSum[dst]
-				|| a.Size() - aColumnSum[src] > b.Size() - bColumnSum[dst])
+				|| a->size() - aColumnSum[src] > b->size() - bColumnSum[dst])
 			{
 				initialDomains[src] &= ~(1ULL << dst);
 				if (symmetric) initialDomains[n - 1 - src] &= ~(1ULL << (n - 1 - dst));
@@ -32,19 +49,7 @@ TableSolver::TableSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, b
 		}
 	}
 
-	// Initialize pattern LUTs
-	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
-	{
-		patternCounts[bitCount].resize(1ULL << n);
-		patternSources[bitCount].resize(1ULL << n);
-	}
-}
-
-SubsumptionResult TableSolver::Solve(size_t maxSearches_)
-{
-	if (EarlyReject()) return DoesntSubsume;
-
-	maxSearches = maxSearches_ ? maxSearches_ : std::numeric_limits<size_t>::max();
+	// Run the search
 	try
 	{
 		bool result = Search(initialDomains);
@@ -56,19 +61,7 @@ SubsumptionResult TableSolver::Solve(size_t maxSearches_)
 	}
 }
 
-bool TableSolver::EarlyReject()
-{
-	if (a.Size() > b.Size())
-		return true;
-	
-	for (const auto& domain : initialDomains)
-		if (!domain)
-			return true;
-
-	return false;
-}
-
-uint8_t TableSolver::PickBranchPosition(const std::vector<uint64_t>& domains)
+uint8_t SubsumptionSolver::PickBranchPosition(const std::vector<uint64_t>& domains)
 {
 	// Pick the source location with the fewest remaining destinations in its domain
 	uint8_t bestSrc = 0;
@@ -94,29 +87,29 @@ uint8_t TableSolver::PickBranchPosition(const std::vector<uint64_t>& domains)
 	return bestSrc;
 }
 
-bool TableSolver::SourceUsed(uint8_t src)
+bool SubsumptionSolver::SourceUsed(uint8_t src)
 {
 	return std::ranges::contains(perm, src);
 }
 
-bool TableSolver::DestUsed(uint8_t dst)
+bool SubsumptionSolver::DestUsed(uint8_t dst)
 {
 	return perm[dst] != Unassigned;
 }
 
-void TableSolver::Assign(uint8_t src, uint8_t dst)
+void SubsumptionSolver::Assign(uint8_t src, uint8_t dst)
 {
 	perm[dst] = src;
 	if (symmetric) perm[n - 1 - dst] = n - 1 - src;
 }
 
-void TableSolver::Unassign(uint8_t dst)
+void SubsumptionSolver::Unassign(uint8_t dst)
 {
 	perm[dst] = Unassigned;
 	if (symmetric) perm[n - 1 - dst] = Unassigned;
 }
 
-uint64_t TableSolver::ReverseBits(uint64_t x) const
+uint64_t SubsumptionSolver::ReverseBits(uint64_t x) const
 {
 	x = __builtin_bswap64(x);
 	x = ((x >> 1) & 0x5555555555555555ULL) | ((x & 0x5555555555555555ULL) << 1);
@@ -126,7 +119,7 @@ uint64_t TableSolver::ReverseBits(uint64_t x) const
 	return x;
 }
 
-void TableSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx)
+void SubsumptionSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx)
 {
 	for (uint8_t src = 0; src < n; src++)
 	{
@@ -140,7 +133,7 @@ void TableSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uin
 	}
 }
 
-bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
+bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 {
 	// Get a mask of all destination bits assigned so far
 	uint64_t dstMask = 0;
@@ -149,7 +142,7 @@ bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 			dstMask |= 1ULL << i;
 
 	// Insert elements of b into the LUTs
-	for (uint64_t bx : b)
+	for (uint64_t bx : *b)
 	{
 		uint64_t bitCount = std::popcount(bx);
 		uint64_t pattern = _pext_u64(bx, dstMask);
@@ -160,10 +153,10 @@ bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 
 	// Check if every element of 'a' has a matching pattern
 	bool isValid = true;
-	for (uint64_t ax : a)
+	for (uint64_t ax : *a)
 	{
 		uint64_t bitCount = std::popcount(ax);
-		uint64_t pattern = _pext_u64(Permute(ax, perm), dstMask);
+		uint64_t pattern = _pext_u64(perm(ax), dstMask);
 		uint8_t patternCount = patternCounts[bitCount][pattern];
 
 		if (!patternCount)
@@ -178,7 +171,7 @@ bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 	}
 
 	// Reset the LUTs
-	for (uint64_t bx : b)
+	for (uint64_t bx : *b)
 	{
 		uint64_t bitCount = std::popcount(bx);
 		patternCounts[bitCount][_pext_u64(bx, dstMask)] = 0;
@@ -187,7 +180,7 @@ bool TableSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 	return isValid;
 }
 
-bool TableSolver::Search(const std::vector<uint64_t>& domains)
+bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 {
 	// Base case: all positions assigned
 	if (!std::ranges::contains(perm, Unassigned)) return true;
@@ -220,4 +213,11 @@ bool TableSolver::Search(const std::vector<uint64_t>& domains)
 	}
 
 	return false;
+}
+
+void SubsumptionSolver::ResetSearchState()
+{
+	std::fill(initialDomains.begin(), initialDomains.end(), (uint64_t)-1);
+	std::fill(perm.begin(), perm.end(), Unassigned);
+	numSearches = 0;
 }
