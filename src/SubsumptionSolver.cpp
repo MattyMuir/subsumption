@@ -129,7 +129,6 @@ void SubsumptionSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t a
 		// Clears the domain mask where the bits differ
 		uint64_t equalMask = ~(srcBitmask ^ bx);
 		domains[src] &= equalMask;
-		if (symmetric) domains[n - 1 - src] &= ReverseBits(equalMask);
 	}
 }
 
@@ -151,12 +150,14 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 		patternSources[bitCount][pattern] = bx;
 	}
 
+	FastPermutation fastperm{ perm };
+
 	// Check if every element of 'a' has a matching pattern
 	bool isValid = true;
 	for (uint64_t ax : *a)
 	{
 		uint64_t bitCount = std::popcount(ax);
-		uint64_t pattern = _pext_u64(perm(ax), dstMask);
+		uint64_t pattern = _pext_u64(fastperm(ax), dstMask);
 		uint8_t patternCount = patternCounts[bitCount][pattern];
 
 		if (!patternCount)
@@ -169,6 +170,11 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 		if (patternCount == 1)
 			FilterDomains(domains, ax, patternSources[bitCount][pattern]);
 	}
+
+	// Exploit symmetry in domains
+	if (symmetric)
+		for (uint8_t dst = 0; dst < n; dst++)
+			domains[dst] &= ReverseBits(domains[n - 1 - dst]);
 
 	// Reset the LUTs
 	for (uint64_t bx : *b)

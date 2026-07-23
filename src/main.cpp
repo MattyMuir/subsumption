@@ -20,13 +20,14 @@ void CorrectnessTest()
 		Network bNet = RandomNetworkLayered(n, depth, symmetric);
 
 		OutputSet a = GetOutputs(aNet, n);
+		OutputSet aMirrorstrip = GetOutputs(aNet, n, false, true);
 		OutputSet b = GetOutputs(bNet, n);
 
 		NaiveSolver solver1{ a, b, n, symmetric };
 		SubsumptionResult result1 = solver1.Solve();
 
 		SubsumptionSolver solver2{ n, symmetric };
-		SubsumptionResult result2 = solver2.Solve(a.ToVector(), b.ToVector());
+		SubsumptionResult result2 = solver2.Solve(aMirrorstrip.ToVector(), b.ToVector());
 
 		std::println("{} {}", result1 == DoesSubsume, result2 == DoesSubsume);
 		if (result1 != result2)
@@ -36,51 +37,6 @@ void CorrectnessTest()
 			break;
 		}
 	}
-}
-
-void SpeedTest()
-{
-	uint8_t n = 8;
-	bool symmetric = true;
-	size_t depth = 2;
-
-	for (;;)
-	{
-		Network aNet = RandomNetworkLayered(n, depth, symmetric);
-		Network bNet = RandomNetworkLayered(n, depth, symmetric);
-
-		auto a = GetOutputs(aNet, n).ToVector();
-		auto b = GetOutputs(bNet, n).ToVector();
-
-		SubsumptionSolver solver{ n, symmetric };
-		Timer t;
-		solver.Solve(a, b);
-		t.Stop(true);
-
-		if (t.GetSeconds() > 3.0)
-		{
-			std::println("{}", aNet);
-			std::println("{}", bNet);
-			break;
-		}
-	}
-}
-
-void Profile()
-{
-	uint8_t n = 16;
-	bool symmetric = false;
-	Network aNet = ParseNetwork("[(5,12),(10,12),(3,6),(0,5),(2,7),(10,12),(2,5),(4,13),(0,3),(4,11),(14,15),(5,14),(11,13),(9,15),(1,6),(8,12),(4,10),(5,7),(7,11)]");
-	Network bNet = ParseNetwork("[(0,2),(3,15),(1,8),(0,7),(1,10),(0,2),(0,11),(0,1),(1,3),(1,14),(10,15),(5,10),(11,12),(0,3),(7,15),(7,13)]");
-
-	auto a = GetOutputs(aNet, n).ToVector();
-	auto b = GetOutputs(bNet, n).ToVector();
-
-	SubsumptionSolver solver{ n, symmetric };
-
-	TIMER(t);
-	solver.Solve(a, b);
-	STOP_LOG(t);
 }
 
 std::vector<Network> LoadPrefixFile(const std::string& filepath)
@@ -105,10 +61,59 @@ const Ty& PickRandom(const std::vector<Ty>& vec)
 
 Network Random18_3Sym()
 {
-	static auto allPrefixes = LoadPrefixFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\sym_18_2.txt");
+	static auto allPrefixes = LoadPrefixFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\prefixes\\18_2_sym.txt");
 	static auto allLayers = GetAllLayers(18, true);
 
 	return PickRandom(allPrefixes) + PickRandom(allLayers);
+}
+
+void SpeedTest()
+{
+	uint8_t n = 18;
+	bool symmetric = true;
+	size_t depth = 3;
+
+	for (;;)
+	{
+		//Network aNet = RandomNetworkLayered(n, depth, symmetric);
+		//Network bNet = RandomNetworkLayered(n, depth, symmetric);
+		Network aNet = Random18_3Sym();
+		Network bNet = Random18_3Sym();
+
+		auto a = GetOutputs(aNet, n).ToVector();
+		auto b = GetOutputs(bNet, n).ToVector();
+
+		SubsumptionSolver solver{ n, symmetric };
+		Timer t;
+		solver.Solve(a, b);
+		t.Stop(true);
+
+		if (t.GetSeconds() > 0.010)
+		{
+			std::println("{}", aNet);
+			std::println("{}", bNet);
+			break;
+		}
+	}
+}
+
+void Profile()
+{
+	uint8_t n = 18;
+	bool symmetric = true;
+
+	Network aNet = ParseNetwork("[(0,13),(4,17),(1,2),(15,16),(3,14),(5,6),(11,12),(7,10),(8,9),(0,8),(9,17),(1,15),(2,16),(3,7),(10,14),(4,13),(5,11),(6,12),(0,11),(6,17),(1,14),(3,16),(2,5),(12,15)]");
+	Network bNet = ParseNetwork("[(0,13),(4,17),(1,2),(15,16),(3,14),(5,6),(11,12),(7,10),(8,9),(0,17),(1,16),(2,15),(3,6),(11,14),(4,10),(7,13),(5,12),(0,17),(1,4),(13,16),(2,15),(3,6),(11,14),(7,10)]");
+
+	auto a = GetOutputs(aNet, n).ToVector();
+	auto b = GetOutputs(bNet, n).ToVector();
+
+	SubsumptionSolver solver{ n, symmetric };
+
+	TIMER(t);
+	for (size_t i = 0; i < 200; i++)
+		solver.Solve(a, b);
+	STOP_LOG(t);
 }
 
 int main()
