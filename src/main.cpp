@@ -9,6 +9,7 @@
 #include "NaiveSolver.h"
 #include "random.h"
 #include "refine.h"
+#include "tests.h"
 
 void SpeedTest()
 {
@@ -36,10 +37,11 @@ void SpeedTest()
 		solver.Solve(a, b);
 		t.Stop();
 
+		size_t numSearches = solver.GetNumSearches();
+
 		// Update stats
 		numCompleted++;
 		totalTime += t.GetSeconds();
-		size_t numSearches = solver.GetNumSearches();
 		totalSearches += numSearches;
 		maxSearches = std::max(maxSearches, numSearches);
 
@@ -74,5 +76,5 @@ void Profile()
 
 int main()
 {
-	SpeedTest();
+	CorrectnessTest();
 }

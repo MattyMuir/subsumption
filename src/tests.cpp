@@ -19,14 +19,13 @@ void CorrectnessTest()
 		Network bNet = RandomNetworkLayered(n, depth, symmetric);
 
 		OutputSet a = GetOutputs(aNet, n);
-		OutputSet aMirrorstrip = GetOutputs(aNet, n, false, true);
 		OutputSet b = GetOutputs(bNet, n);
 
 		NaiveSolver solver1{ a, b, n, symmetric };
 		SubsumptionResult result1 = solver1.Solve();
 
 		SubsumptionSolver solver2{ n, symmetric };
-		SubsumptionResult result2 = solver2.Solve(aMirrorstrip.ToVector(), b.ToVector());
+		SubsumptionResult result2 = solver2.Solve(a.ToVector(), b.ToVector());
 
 		std::println("{} {}", result1 == DoesSubsume, result2 == DoesSubsume);
 		if (result1 != result2)

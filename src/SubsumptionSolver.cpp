@@ -9,7 +9,8 @@
 
 SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
-	initialDomains(n, (1ULL << n) - 1), perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
+	aSig(n), bSig(n), initialDomains(n, (1ULL << n) - 1),
+	perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Initialize pattern LUTs
 	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
@@ -28,28 +29,15 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	a = &a_;
 	b = &b_;
 
-	// Compute column sums
-	std::vector<uint32_t> aColumnSum(n), bColumnSum(n);
-	for (uint64_t ax : *a)
-		for (uint8_t bi = 0; bi < n; bi++)
-			aColumnSum[bi] += (ax >> bi) & 1;
-	for (uint64_t bx : *b)
-		for (uint8_t bi = 0; bi < n; bi++)
-			bColumnSum[bi] += (bx >> bi) & 1;
+	// Compute domains using signatures
+	aSig.Construct(*a, false);
+	bSig.Construct(*b, false);
+	initialDomains = NetworkSignature::GetDomains(aSig, bSig);
 
-	// Compute domains using the column sums
-	for (uint8_t src = 0; src < n; src++)
-	{
+	// Exploit symmetry in domains
+	if (symmetric)
 		for (uint8_t dst = 0; dst < n; dst++)
-		{
-			if (aColumnSum[src] > bColumnSum[dst]
-				|| a->size() - aColumnSum[src] > b->size() - bColumnSum[dst])
-			{
-				initialDomains[src] &= ~(1ULL << dst);
-				if (symmetric) initialDomains[n - 1 - src] &= ~(1ULL << (n - 1 - dst));
-			}
-		}
-	}
+			initialDomains[dst] &= ReverseBits(initialDomains[n - 1 - dst]);
 
 	// Refine initial domains
 	bool validDomains = RefineDomains(initialDomains, n);

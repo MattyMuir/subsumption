@@ -2,6 +2,7 @@
 #include <sortnetutils.h>
 
 #include "SubsumptionResult.h"
+#include "NetworkSignature.h"
 
 class SubsumptionSolver
 {
@@ -24,16 +25,15 @@ protected:
 	size_t maxSearches;
 	const std::vector<uint64_t>* a, * b;
 
+	// === Domains ===
+	NetworkSignature aSig, bSig;
+	std::vector<uint64_t> initialDomains;				// domains[src] stores a mask of destinations that 'src' can be mapped to
+
 	// === Search State ===
-	// domains[src] stores a mask of destination bits that 'src' can be mapped to under permutation
-	std::vector<uint64_t> initialDomains;
-	// Working permutation using the 'gather' convention
-	Permutation perm;
+	Permutation perm;									// Working permutation using the 'gather' convention
 	FastPermutation fastperm;
-	// Counts the number of each pattern, in unary (to avoid overflow)
-	std::vector<std::vector<uint8_t>> patternCounts;
-	// Stores a representative element in b for each pattern
-	std::vector<std::vector<uint64_t>> patternSources;
+	std::vector<std::vector<uint8_t>> patternCounts;	// Counts the number of each pattern, in unary (to avoid overflow)
+	std::vector<std::vector<uint64_t>> patternSources;	// Stores a representative element in b for each pattern
 	size_t numSearches = 0;
 
 	bool SourceUsed(uint8_t src);
