@@ -29,8 +29,17 @@ void SpeedTest()
 		auto a = FactoredOutputSet{ aNet, n }.ToVector();
 		auto b = FactoredOutputSet{ bNet, n }.ToVector();
 
+#if 1
+		// Skip trivial cases
+		NetworkSignature aSig{ n };
+		aSig.Construct(a, true);
+		NetworkSignature bSig{ n };
+		bSig.Construct(b, true);
+		if (aSig > bSig) continue;
+#else
 		// Skip trivial cases
 		if (a.size() > b.size()) continue;
+#endif
 
 		// Run solver
 		Timer t;
@@ -76,5 +85,5 @@ void Profile()
 
 int main()
 {
-	CorrectnessTest();
+	SpeedTest();
 }

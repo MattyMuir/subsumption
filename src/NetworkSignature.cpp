@@ -37,14 +37,15 @@ void NetworkSignature::Construct(const std::vector<uint64_t>& outputs, bool sort
 		t3z[cluster] |= ~x;
 		t3o[cluster] |= x;
 
-		for (uint8_t bi = 0; bi < n; bi++)
+		// Loop over every set bit
+		for (uint8_t i = 0; i < cluster; i++)
 		{
-			if ((x >> bi) & 1ULL)
-			{
-				t5[bi]++;
-				t6[bi] += cluster;
-				t5c[cluster * n + bi]++;
-			}
+			uint64_t bi = std::countr_zero(x);
+			x &= x - 1;
+
+			t5[bi]++;
+			t6[bi] += cluster;
+			t5c[cluster * n + bi]++;
 		}
 	}
 	for (uint8_t cluster = 0; cluster <= n; cluster++)
