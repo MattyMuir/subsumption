@@ -5,9 +5,11 @@
 
 #include <immintrin.h>
 
+#include "refine.h"
+
 SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
-	initialDomains(n, (uint64_t)-1), perm(n, Unassigned), patternCounts(n + 1), patternSources(n + 1)
+	initialDomains(n, (1ULL << n) - 1), perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Initialize pattern LUTs
 	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
@@ -49,6 +51,10 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 		}
 	}
 
+	// Refine initial domains
+	bool validDomains = RefineDomains(initialDomains, n);
+	if (!validDomains) return DoesntSubsume;
+
 	// Run the search
 	try
 	{
@@ -59,6 +65,33 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	{
 		return Unknown;
 	}
+}
+
+size_t SubsumptionSolver::GetNumSearches() const
+{
+	return numSearches;
+}
+
+bool SubsumptionSolver::SourceUsed(uint8_t src)
+{
+	return std::ranges::contains(perm, src);
+}
+
+bool SubsumptionSolver::DestUsed(uint8_t dst)
+{
+	return perm[dst] != Unassigned;
+}
+
+void SubsumptionSolver::Assign(uint8_t src, uint8_t dst)
+{
+	perm[dst] = src;
+	if (symmetric) perm[n - 1 - dst] = n - 1 - src;
+}
+
+void SubsumptionSolver::Unassign(uint8_t dst)
+{
+	perm[dst] = Unassigned;
+	if (symmetric) perm[n - 1 - dst] = Unassigned;
 }
 
 uint8_t SubsumptionSolver::PickBranchPosition(const std::vector<uint64_t>& domains)
@@ -87,28 +120,6 @@ uint8_t SubsumptionSolver::PickBranchPosition(const std::vector<uint64_t>& domai
 	return bestSrc;
 }
 
-bool SubsumptionSolver::SourceUsed(uint8_t src)
-{
-	return std::ranges::contains(perm, src);
-}
-
-bool SubsumptionSolver::DestUsed(uint8_t dst)
-{
-	return perm[dst] != Unassigned;
-}
-
-void SubsumptionSolver::Assign(uint8_t src, uint8_t dst)
-{
-	perm[dst] = src;
-	if (symmetric) perm[n - 1 - dst] = n - 1 - src;
-}
-
-void SubsumptionSolver::Unassign(uint8_t dst)
-{
-	perm[dst] = Unassigned;
-	if (symmetric) perm[n - 1 - dst] = Unassigned;
-}
-
 uint64_t SubsumptionSolver::ReverseBits(uint64_t x) const
 {
 	x = __builtin_bswap64(x);
@@ -119,7 +130,7 @@ uint64_t SubsumptionSolver::ReverseBits(uint64_t x) const
 	return x;
 }
 
-void SubsumptionSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx)
+void SubsumptionSolver::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx) const
 {
 	for (uint8_t src = 0; src < n; src++)
 	{
@@ -150,8 +161,6 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 		patternSources[bitCount][pattern] = bx;
 	}
 
-	FastPermutation fastperm{ perm };
-
 	// Check if every element of 'a' has a matching pattern
 	bool isValid = true;
 	for (uint64_t ax : *a)
@@ -171,10 +180,16 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 			FilterDomains(domains, ax, patternSources[bitCount][pattern]);
 	}
 
-	// Exploit symmetry in domains
-	if (symmetric)
-		for (uint8_t dst = 0; dst < n; dst++)
-			domains[dst] &= ReverseBits(domains[n - 1 - dst]);
+	if (isValid)
+	{
+		// Exploit symmetry in domains
+		if (symmetric)
+			for (uint8_t dst = 0; dst < n; dst++)
+				domains[dst] &= ReverseBits(domains[n - 1 - dst]);
+
+		// Refine domains
+		isValid &= RefineDomains(domains, n);
+	}
 
 	// Reset the LUTs
 	for (uint64_t bx : *b)
@@ -204,9 +219,14 @@ bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 
 		// Make the assignment
 		Assign(src, dst);
+		fastperm.Assign(perm);
 
 		// Check if the assignment is valid
 		std::vector<uint64_t> newDomains{ domains };
+		for (uint8_t otherSrc = 0; otherSrc < n; otherSrc++)
+			newDomains[otherSrc] &= ~(1ULL << dst);
+		newDomains[src] = 1ULL << dst;
+
 		bool isValid = IsValidPermutation(newDomains);
 		if (!isValid) { Unassign(dst); continue; }
 
@@ -223,7 +243,7 @@ bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 
 void SubsumptionSolver::ResetSearchState()
 {
-	std::fill(initialDomains.begin(), initialDomains.end(), (uint64_t)-1);
+	std::fill(initialDomains.begin(), initialDomains.end(), (1ULL << n) - 1);
 	std::fill(perm.begin(), perm.end(), Unassigned);
 	numSearches = 0;
 }

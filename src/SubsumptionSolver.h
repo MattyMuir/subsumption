@@ -15,6 +15,7 @@ public:
 	SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_ = 0);
 
 	SubsumptionResult Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_);
+	size_t GetNumSearches() const;
 
 protected:
 	// === Parameters ===
@@ -28,19 +29,23 @@ protected:
 	std::vector<uint64_t> initialDomains;
 	// Working permutation using the 'gather' convention
 	Permutation perm;
+	FastPermutation fastperm;
 	// Counts the number of each pattern, in unary (to avoid overflow)
 	std::vector<std::vector<uint8_t>> patternCounts;
 	// Stores a representative element in b for each pattern
 	std::vector<std::vector<uint64_t>> patternSources;
 	size_t numSearches = 0;
 
-	uint8_t PickBranchPosition(const std::vector<uint64_t>& domains);
 	bool SourceUsed(uint8_t src);
 	bool DestUsed(uint8_t dst);
 	void Assign(uint8_t src, uint8_t dst);
 	void Unassign(uint8_t dst);
+
+	uint8_t PickBranchPosition(const std::vector<uint64_t>& domains);
+
 	uint64_t ReverseBits(uint64_t x) const;
-	void FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx);
+	void FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx) const;
+
 	bool IsValidPermutation(std::vector<uint64_t>& domains);
 	bool Search(const std::vector<uint64_t>& domains);
 	void ResetSearchState();
