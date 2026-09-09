@@ -5,11 +5,9 @@
 
 #include <immintrin.h>
 
-#include "refine.h"
-
 SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
-	aSig(n), bSig(n), initialDomains(n, (1ULL << n) - 1),
+	aSig(n), bSig(n), initialDomains(n, (1ULL << n) - 1), refiner(n),
 	perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Initialize pattern LUTs
@@ -40,7 +38,7 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 			initialDomains[dst] &= ReverseBits(initialDomains[n - 1 - dst]);
 
 	// Refine initial domains
-	bool validDomains = RefineDomains(initialDomains, n);
+	bool validDomains = refiner.Refine(initialDomains);
 	if (!validDomains) return DoesntSubsume;
 
 	// Run the search
@@ -176,7 +174,7 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains)
 				domains[dst] &= ReverseBits(domains[n - 1 - dst]);
 
 		// Refine domains
-		isValid &= RefineDomains(domains, n);
+		isValid &= refiner.Refine(domains);
 	}
 
 	// Reset the LUTs

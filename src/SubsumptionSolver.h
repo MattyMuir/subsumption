@@ -3,6 +3,7 @@
 
 #include "SubsumptionResult.h"
 #include "NetworkSignature.h"
+#include "DomainRefiner.h"
 
 class SubsumptionSolver
 {
@@ -28,6 +29,7 @@ protected:
 	// === Domains ===
 	NetworkSignature aSig, bSig;
 	std::vector<uint64_t> initialDomains;				// domains[src] stores a mask of destinations that 'src' can be mapped to
+	DomainRefiner refiner;
 
 	// === Search State ===
 	Permutation perm;									// Working permutation using the 'gather' convention

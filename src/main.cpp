@@ -10,6 +10,19 @@
 #include "random.h"
 #include "refine.h"
 #include "tests.h"
+#include "NetworkSignature.h"
+#include "DomainRefiner.h"
+
+std::vector<uint64_t> LoadFile(const std::string& filepath)
+{
+	std::ifstream file{ filepath };
+
+	std::vector<uint64_t> vals;
+	std::string line;
+	while (std::getline(file, line))
+		vals.push_back(std::stoull(line));
+	return vals;
+}
 
 void SpeedTest()
 {
@@ -17,6 +30,8 @@ void SpeedTest()
 	uint8_t n = 18;
 	bool symmetric = true;
 	SubsumptionSolver solver{ n, symmetric };
+	
+	std::vector<uint64_t> a = LoadFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\out\\build\\x64-release\\src\\unextendable3.txt");
 
 	size_t numCompleted = 0;
 	double totalTime = 0;
@@ -24,12 +39,12 @@ void SpeedTest()
 	for (;;)
 	{
 		// Pick random networks and outputs
-		Network aNet = Random18_3Sym();
+		//Network aNet = Random18_3Sym();
 		Network bNet = Random18_3Sym();
-		auto a = FactoredOutputSet{ aNet, n }.ToVector();
+		//auto a = FactoredOutputSet{ aNet, n }.ToVector();
 		auto b = FactoredOutputSet{ bNet, n }.ToVector();
 
-#if 1
+#if 0
 		// Skip trivial cases
 		NetworkSignature aSig{ n };
 		aSig.Construct(a, true);
