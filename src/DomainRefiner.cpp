@@ -36,7 +36,7 @@ bool DomainRefiner::TryAugment(uint8_t src, const std::vector<uint64_t>& domains
 		visited |= (1ULL << dst);
 
 		uint8_t existingSrc = matchedSrc[dst];
-		if (existingSrc == 255 || TryAugment(existingSrc, domains))
+		if (existingSrc == None || TryAugment(existingSrc, domains))
 		{
 			matchedSrc[dst] = src;
 			return true;
@@ -90,7 +90,7 @@ void DomainRefiner::Visit(uint8_t v)
 
 void DomainRefiner::Assign(uint8_t u, uint8_t idx)
 {
-	if (sccIdxs[u] != 255) return;
+	if (sccIdxs[u] != None) return;
 
 	sccIdxs[u] = idx;
 	FOREACH_SET_BIT(inAdj[u], in)
@@ -109,7 +109,7 @@ void DomainRefiner::ExtractSCCs()
 	uint8_t idx = 0;
 	for (uint8_t u : L | std::views::reverse)
 	{
-		if (sccIdxs[u] != 255) continue;
+		if (sccIdxs[u] != None) continue;
 		Assign(u, idx);
 		idx++;
 	}

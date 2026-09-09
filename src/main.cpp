@@ -8,7 +8,6 @@
 #include "SubsumptionSolver.h"
 #include "NaiveSolver.h"
 #include "random.h"
-#include "refine.h"
 #include "tests.h"
 #include "NetworkSignature.h"
 #include "DomainRefiner.h"
