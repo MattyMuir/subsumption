@@ -6,6 +6,7 @@
 
 #include "Timer.h"
 #include "SubsumptionSolver.h"
+#include "SubsumptionSolverV2.h"
 #include "NaiveSolver.h"
 #include "random.h"
 #include "tests.h"
@@ -28,7 +29,7 @@ void SpeedTest()
 	// Construct solver
 	uint8_t n = 18;
 	bool symmetric = true;
-	SubsumptionSolver solver{ n, symmetric };
+	SubsumptionSolverV2 solver{ n, symmetric };
 	
 	std::vector<uint64_t> a = LoadFile("C:\\Users\\matty\\source\\repos\\SortNetSAT\\out\\build\\x64-release\\src\\unextendable3.txt");
 
