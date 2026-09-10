@@ -38,17 +38,18 @@ protected:
 	std::vector<std::vector<uint64_t>> patternSources;	// Stores a representative element in b for each pattern
 	size_t numSearches = 0;
 
-	bool SourceUsed(uint8_t src);
-	bool DestUsed(uint8_t dst);
+	bool SourceUsed(uint8_t src) const;
+	bool DestUsed(uint8_t dst) const;
 	void Assign(uint8_t src, uint8_t dst);
 	void Unassign(uint8_t dst);
 
-	uint8_t PickBranchPosition(const std::vector<uint64_t>& domains);
-
+	uint8_t PickBranchDest(const std::vector<uint64_t>& domains);
 	uint64_t ReverseBits(uint64_t x) const;
 	void FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx) const;
-
-	bool IsValidPermutation(std::vector<uint64_t>& domains);
+	uint64_t GetDestMask() const;
+	void BuildLUT(uint64_t dstMask);
+	void ResetLUT(uint64_t dstMask);
+	bool IsValidPermutation(std::vector<uint64_t>& domains, uint64_t dstMask);
 	bool Search(const std::vector<uint64_t>& domains);
 	void ResetSearchState();
 };

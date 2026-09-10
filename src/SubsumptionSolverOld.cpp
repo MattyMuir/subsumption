@@ -1,12 +1,11 @@
-#include "SubsumptionSolverV2.h"
+#include "SubsumptionSolverOld.h"
 
 #include <algorithm>
 #include <bit>
-#include <ranges>
 
 #include <immintrin.h>
 
-SubsumptionSolverV2::SubsumptionSolverV2(uint8_t n_, bool symmetric_, size_t maxSearches_)
+SubsumptionSolverOld::SubsumptionSolverOld(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
 	aSig(n), bSig(n), initialDomains(n, (1ULL << n) - 1), refiner(n),
 	perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
@@ -19,7 +18,7 @@ SubsumptionSolverV2::SubsumptionSolverV2(uint8_t n_, bool symmetric_, size_t max
 	}
 }
 
-SubsumptionResult SubsumptionSolverV2::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_)
+SubsumptionResult SubsumptionSolverOld::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_)
 {
 	// Reset all state
 	ResetSearchState();
@@ -54,60 +53,60 @@ SubsumptionResult SubsumptionSolverV2::Solve(const std::vector<uint64_t>& a_, co
 	}
 }
 
-size_t SubsumptionSolverV2::GetNumSearches() const
+size_t SubsumptionSolverOld::GetNumSearches() const
 {
 	return numSearches;
 }
 
-bool SubsumptionSolverV2::SourceUsed(uint8_t src) const
+bool SubsumptionSolverOld::SourceUsed(uint8_t src)
 {
 	return std::ranges::contains(perm, src);
 }
 
-bool SubsumptionSolverV2::DestUsed(uint8_t dst) const
+bool SubsumptionSolverOld::DestUsed(uint8_t dst)
 {
 	return perm[dst] != Unassigned;
 }
 
-void SubsumptionSolverV2::Assign(uint8_t src, uint8_t dst)
+void SubsumptionSolverOld::Assign(uint8_t src, uint8_t dst)
 {
 	perm[dst] = src;
 	if (symmetric) perm[n - 1 - dst] = n - 1 - src;
 }
 
-void SubsumptionSolverV2::Unassign(uint8_t dst)
+void SubsumptionSolverOld::Unassign(uint8_t dst)
 {
 	perm[dst] = Unassigned;
 	if (symmetric) perm[n - 1 - dst] = Unassigned;
 }
 
-uint8_t SubsumptionSolverV2::PickBranchDest(const std::vector<uint64_t>& domains)
+uint8_t SubsumptionSolverOld::PickBranchPosition(const std::vector<uint64_t>& domains)
 {
-	// Pick the destination location with the fewest remaining sources in its domain
-	uint8_t bestDst = 0;
-	size_t fewestSrc = n + 1;
-	for (uint8_t dst = 0; dst < n; dst++)
+	// Pick the source location with the fewest remaining destinations in its domain
+	uint8_t bestSrc = 0;
+	size_t fewestDest = n + 1;
+	for (uint8_t src = 0; src < n; src++)
 	{
-		if (DestUsed(dst)) continue;
+		if (SourceUsed(src)) continue;
 
-		// Count unused sources for this dst
-		size_t numSrc = 0;
-		for (uint8_t src = 0; src < n; src++)
-			if (((domains[src] >> dst) & 1) && !SourceUsed(src))
-				numSrc++;
+		// Count unused destinations for this src
+		size_t numDest = 0;
+		for (uint8_t dst = 0; dst < n; dst++)
+			if (((domains[src] >> dst) & 1) && !DestUsed(dst))
+				numDest++;
 
 		// Update best
-		if (numSrc < fewestSrc)
+		if (numDest < fewestDest)
 		{
-			bestDst = dst;
-			fewestSrc = numSrc;
+			bestSrc = src;
+			fewestDest = numDest;
 		}
 	}
 
-	return bestDst;
+	return bestSrc;
 }
 
-uint64_t SubsumptionSolverV2::ReverseBits(uint64_t x) const
+uint64_t SubsumptionSolverOld::ReverseBits(uint64_t x) const
 {
 	x = __builtin_bswap64(x);
 	x = ((x >> 1) & 0x5555555555555555ULL) | ((x & 0x5555555555555555ULL) << 1);
@@ -117,7 +116,7 @@ uint64_t SubsumptionSolverV2::ReverseBits(uint64_t x) const
 	return x;
 }
 
-void SubsumptionSolverV2::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx) const
+void SubsumptionSolverOld::FilterDomains(std::vector<uint64_t>& domains, uint64_t ax, uint64_t bx) const
 {
 	for (uint8_t src = 0; src < n; src++)
 	{
@@ -130,17 +129,14 @@ void SubsumptionSolverV2::FilterDomains(std::vector<uint64_t>& domains, uint64_t
 	}
 }
 
-uint64_t SubsumptionSolverV2::GetDestMask() const
+bool SubsumptionSolverOld::IsValidPermutation(std::vector<uint64_t>& domains)
 {
+	// Get a mask of all destination bits assigned so far
 	uint64_t dstMask = 0;
 	for (uint8_t i = 0; i < n; i++)
 		if (DestUsed(i))
 			dstMask |= 1ULL << i;
-	return dstMask;
-}
 
-void SubsumptionSolverV2::BuildLUT(uint64_t dstMask)
-{
 	// Insert elements of b into the LUTs
 	for (uint64_t bx : *b)
 	{
@@ -150,111 +146,88 @@ void SubsumptionSolverV2::BuildLUT(uint64_t dstMask)
 		patternCount = (patternCount << 1) | 1; // Unary increment to avoid overflow
 		patternSources[bitCount][pattern] = bx;
 	}
-}
 
-void SubsumptionSolverV2::ResetLUT(uint64_t dstMask)
-{
-	// Reset the LUTs
-	for (uint64_t bx : *b)
-	{
-		uint64_t bitCount = std::popcount(bx);
-		patternCounts[bitCount][_pext_u64(bx, dstMask)] = 0;
-	}
-}
-
-bool SubsumptionSolverV2::IsValidPermutation(std::vector<uint64_t>& domains, uint64_t dstMask)
-{
 	// Check if every element of 'a' has a matching pattern
+	bool isValid = true;
 	for (uint64_t ax : *a)
 	{
 		uint64_t bitCount = std::popcount(ax);
 		uint64_t pattern = _pext_u64(fastperm(ax), dstMask);
 		uint8_t patternCount = patternCounts[bitCount][pattern];
 
-		if (!patternCount) return false;
+		if (!patternCount)
+		{
+			isValid = false;
+			break;
+		}
 
 		// If this element in 'a' has a unique remaining element in 'b' that it can map to, filter the domains
 		if (patternCount == 1)
 			FilterDomains(domains, ax, patternSources[bitCount][pattern]);
 	}
 
-	// Exploit symmetry in domains
-	if (symmetric)
-		for (uint8_t dst = 0; dst < n; dst++)
-			domains[dst] &= ReverseBits(domains[n - 1 - dst]);
+	if (isValid)
+	{
+		// Exploit symmetry in domains
+		if (symmetric)
+			for (uint8_t dst = 0; dst < n; dst++)
+				domains[dst] &= ReverseBits(domains[n - 1 - dst]);
 
-	// Refine domains
-	return refiner.Refine(domains);
+		// Refine domains
+		isValid &= refiner.Refine(domains);
+	}
+
+	// Reset the LUTs
+	for (uint64_t bx : *b)
+	{
+		uint64_t bitCount = std::popcount(bx);
+		patternCounts[bitCount][_pext_u64(bx, dstMask)] = 0;
+	}
+
+	return isValid;
 }
 
-bool SubsumptionSolverV2::Search(const std::vector<uint64_t>& domains)
+bool SubsumptionSolverOld::Search(const std::vector<uint64_t>& domains)
 {
-	// Base case: all destinations assigned
+	// Base case: all positions assigned
 	if (!std::ranges::contains(perm, Unassigned)) return true;
 
 	// Check if search limit has been reached
 	if (++numSearches >= maxSearches)
 		throw SearchLimitReached{};
 
-	// Choose a branching destination
-	uint8_t dst = PickBranchDest(domains);
+	uint8_t src = PickBranchPosition(domains);
 
-	// Build the LUT
-	uint64_t newDstMask = 1ULL << dst;
-	if (symmetric) newDstMask |= 1ULL << (n - 1 - dst);
-	uint64_t dstMask = GetDestMask() | newDstMask;
-	BuildLUT(dstMask);
-
-	// Determine which choices of src produce valid partial permutations
-	std::vector<uint8_t> validSrcs;
-	std::vector<std::vector<uint64_t>> allNewDomains;
-	for (uint8_t src = 0; src < n; src++)
+	for (uint8_t dst = 0; dst < n; dst++)
 	{
 		if (~domains[src] & (1ULL << dst)) continue;
-		if (SourceUsed(src)) continue;
+		if (DestUsed(dst)) continue;
 
 		// Make the assignment
 		Assign(src, dst);
 		fastperm.Assign(perm);
 
-		// Prepare new domains for this assignment
+		// Check if the assignment is valid
 		std::vector<uint64_t> newDomains{ domains };
 		for (uint8_t otherSrc = 0; otherSrc < n; otherSrc++)
-			newDomains[otherSrc] &= ~newDstMask;
+			newDomains[otherSrc] &= ~(1ULL << dst);
 		newDomains[src] = 1ULL << dst;
-		if (symmetric) newDomains[n - 1 - src] = 1ULL << (n - 1 - dst);
 
-		// Check if the assignment is valid
-		if (IsValidPermutation(newDomains, dstMask))
-		{
-			validSrcs.push_back(src);
-			allNewDomains.emplace_back(std::move(newDomains));
-		}
+		bool isValid = IsValidPermutation(newDomains);
+		if (!isValid) { Unassign(dst); continue; }
 
-		// Undo the assignment
-		Unassign(dst);
-	}
-
-	// Reset the LUT
-	ResetLUT(dstMask);
-
-	// Recurse into valid assignments
-	for (size_t assignIdx = 0; assignIdx < validSrcs.size(); assignIdx++)
-	{
-		// Make the assignment
-		Assign(validSrcs[assignIdx], dst);
-
-		if (Search(allNewDomains[assignIdx]))
+		// Recurse
+		if (Search(newDomains))
 			return true;
 
-		// Undo the assignment
+		// This assignment failed, undo it
 		Unassign(dst);
 	}
 
 	return false;
 }
 
-void SubsumptionSolverV2::ResetSearchState()
+void SubsumptionSolverOld::ResetSearchState()
 {
 	std::fill(initialDomains.begin(), initialDomains.end(), (1ULL << n) - 1);
 	std::fill(perm.begin(), perm.end(), Unassigned);

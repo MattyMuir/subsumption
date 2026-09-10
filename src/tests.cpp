@@ -5,7 +5,6 @@
 #include <sortnetutils.h>
 
 #include "SubsumptionSolver.h"
-#include "SubsumptionSolverV2.h"
 #include "NaiveSolver.h"
 
 void CorrectnessTest()
@@ -25,7 +24,7 @@ void CorrectnessTest()
 		NaiveSolver solver1{ a, b, n, symmetric };
 		SubsumptionResult result1 = solver1.Solve();
 
-		SubsumptionSolverV2 solver2{ n, symmetric };
+		SubsumptionSolver solver2{ n, symmetric };
 		SubsumptionResult result2 = solver2.Solve(a.ToVector(), b.ToVector());
 
 		std::println("{} {}", result1 == DoesSubsume, result2 == DoesSubsume);
