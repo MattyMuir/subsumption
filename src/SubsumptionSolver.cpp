@@ -59,6 +59,11 @@ size_t SubsumptionSolver::GetNumSearches() const
 	return numSearches;
 }
 
+std::vector<Permutation> SubsumptionSolver::GetAllPerms() const
+{
+	return validPerms;
+}
+
 bool SubsumptionSolver::SourceUsed(uint8_t src) const
 {
 	return std::ranges::contains(perm, src);
@@ -190,7 +195,11 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains, uint6
 bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 {
 	// Base case: all destinations assigned
-	if (!std::ranges::contains(perm, Unassigned)) return true;
+	if (!std::ranges::contains(perm, Unassigned))
+	{
+		validPerms.push_back(perm);
+		return true;
+	}
 
 	// Check if search limit has been reached
 	if (++numSearches >= maxSearches)
@@ -239,19 +248,20 @@ bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 	ResetLUT(dstMask);
 
 	// Recurse into valid assignments
+	bool foundValid = false;
 	for (size_t assignIdx = 0; assignIdx < validSrcs.size(); assignIdx++)
 	{
 		// Make the assignment
 		Assign(validSrcs[assignIdx], dst);
 
 		if (Search(allNewDomains[assignIdx]))
-			return true;
+			foundValid = true;
 
 		// Undo the assignment
 		Unassign(dst);
 	}
 
-	return false;
+	return foundValid;
 }
 
 void SubsumptionSolver::ResetSearchState()
@@ -259,4 +269,5 @@ void SubsumptionSolver::ResetSearchState()
 	std::fill(initialDomains.begin(), initialDomains.end(), (1ULL << n) - 1);
 	std::fill(perm.begin(), perm.end(), Unassigned);
 	numSearches = 0;
+	validPerms.clear();
 }

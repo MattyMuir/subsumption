@@ -18,6 +18,7 @@ public:
 
 	SubsumptionResult Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_);
 	size_t GetNumSearches() const;
+	std::vector<Permutation> GetAllPerms() const;
 
 protected:
 	// === Parameters ===
@@ -37,6 +38,7 @@ protected:
 	std::vector<std::vector<uint8_t>> patternCounts;	// Counts the number of each pattern, in unary (to avoid overflow)
 	std::vector<std::vector<uint64_t>> patternSources;	// Stores a representative element in b for each pattern
 	size_t numSearches = 0;
+	std::vector<Permutation> validPerms;
 
 	bool SourceUsed(uint8_t src) const;
 	bool DestUsed(uint8_t dst) const;

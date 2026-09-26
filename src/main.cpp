@@ -99,5 +99,21 @@ void Profile()
 
 int main()
 {
-	SpeedTest();
+	uint8_t n = 12;
+	size_t depth = 3;
+	bool symmetric = true;
+
+	SubsumptionSolver solver{ n, symmetric };
+	for (size_t i = 0; i < 1000; i++)
+	{
+		Network aNet = RandomNetworkLayered(n, depth, symmetric);
+		Network bNet = RandomNetworkLayered(n, depth, symmetric);
+
+		std::vector<uint64_t> a = FactoredOutputSet{ aNet, n }.ToVector();
+		std::vector<uint64_t> b = FactoredOutputSet{ bNet, n }.ToVector();
+
+		auto result = solver.Solve(a, b);
+		if (result == DoesSubsume)
+			std::println("Num perms: {}", solver.GetAllPerms().size());
+	}
 }
