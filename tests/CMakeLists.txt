@@ -1,7 +1,7 @@
 # EXECUTABLE PROJECT - tests
 
 # === Create Executable ===
-add_executable(tests "tests.cpp" "NaiveSolver.h" "NaiveSolver.cpp")
+add_executable(tests "tests.cpp" "BruteSolver.h" "BruteSolver.cpp")
 
 # === Libraries ===
 target_link_libraries(tests PRIVATE subsumption)

@@ -1,28 +1,30 @@
-#include "NaiveSolver.h"
+#include "BruteSolver.h"
 
 #include <numeric>
 #include <algorithm>
 
-NaiveSolver::NaiveSolver(const OutputSet& a_, const OutputSet& b_, uint8_t n_, bool symmetric_)
-    : a(a_), b(b_), n(n_), symmetric(symmetric_) {}
+BruteSolver::BruteSolver( uint8_t n_, bool symmetric_)
+    : n(n_), symmetric(symmetric_) {}
 
-SubsumptionResult NaiveSolver::Solve()
+SubsumptionResult BruteSolver::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_)
 {
+	a = a_;
+	b = std::unordered_set<uint64_t>{ b_.begin(), b_.end() };
     return symmetric ? SolveSym() : SolveUnsym();
 }
 
-SubsumptionResult NaiveSolver::SolveUnsym()
+bool BruteSolver::IsValidPerm(const Permutation& perm)
+{
+	return std::ranges::all_of(a, [&](uint64_t ax) { return b.contains(perm(ax)); });
+}
+
+SubsumptionResult BruteSolver::SolveUnsym()
 {
     Permutation perm(n);
     std::iota(perm.begin(), perm.end(), 0);
     do
     {
-        for (uint64_t ax : a)
-            if (!b.Contains(perm(ax)))
-                goto next_perm;
-
-        return DoesSubsume;
-next_perm:
+		if (IsValidPerm(perm)) return DoesSubsume;
     } while (std::next_permutation(perm.begin(), perm.end()));
 
     return DoesntSubsume;
@@ -31,17 +33,14 @@ next_perm:
 static inline Permutation SymmetricExpand(const Permutation& halfPerm)
 {
 	uint8_t n = halfPerm.size() * 2;
-	Permutation perm(halfPerm.size() * 2);
-	for (uint8_t dst = 0; dst < halfPerm.size(); dst++)
-	{
-		uint8_t src = halfPerm[dst];
-		perm[dst] = src;
-		perm[n - 1 - dst] = n - 1 - src;
-	}
+	Permutation perm{ halfPerm };
+	perm.resize(n);
+	for (uint8_t dst = n / 2; dst < n; dst++)
+		perm[dst] = n - 1 - halfPerm[n - 1 - dst];
 	return perm;
 }
 
-SubsumptionResult NaiveSolver::SolveSym()
+SubsumptionResult BruteSolver::SolveSym()
 {
     uint8_t n2 = n / 2;
 	Permutation sigma(n2);
@@ -60,12 +59,7 @@ SubsumptionResult NaiveSolver::SolveSym()
 			}
 
 			Permutation perm = SymmetricExpand(halfPerm);
-			for (uint64_t ax : a)
-				if (!b.Contains(perm(ax)))
-					goto next_perm;
-
-			return DoesSubsume;
-next_perm:
+			if (IsValidPerm(perm)) return DoesSubsume;
 		}
 	} while (std::next_permutation(sigma.begin(), sigma.end()));
 
