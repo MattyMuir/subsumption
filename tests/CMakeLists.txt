@@ -14,3 +14,7 @@ endif()
 set_property(TARGET tests PROPERTY CXX_STANDARD 23)
 enable_ipo(tests)
 set_arch(tests)
+
+target_compile_definitions(tests PRIVATE
+    PROJECT_DIR="${PROJECT_SOURCE_DIR}"
+)

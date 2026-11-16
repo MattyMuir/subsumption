@@ -35,6 +35,7 @@ project("subsumption")
 add_subdirectory("src")
 
 add_subdirectory("examples")
+add_subdirectory("testgen")
 
 # === Tests ===
 enable_testing()
@@ -63,3 +64,7 @@ add_test(NAME net_sym_n8d2 COMMAND tests 16)
 add_test(NAME net_sym_n8d3 COMMAND tests 17)
 add_test(NAME net_sym_n10d2 COMMAND tests 18)
 add_test(NAME net_sym_n10d3 COMMAND tests 19)
+
+add_test(NAME unit_unsym_n17d3 COMMAND tests 20)
+add_test(NAME unit_unsym_n18d3 COMMAND tests 21)
+add_test(NAME unit_sym_n18d3 COMMAND tests 22)
