@@ -6,9 +6,11 @@
 
 #include <immintrin.h>
 
+#include "NetworkSignature.h"
+
 SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
-	aSig(n), bSig(n), initialDomains(n, (1ULL << n) - 1), refiner(n),
+	initialDomains(n, (1ULL << n) - 1), refiner(n),
 	perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
 {
 	// Initialize pattern LUTs
@@ -19,7 +21,7 @@ SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSear
 	}
 }
 
-SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_)
+SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_, size_t maxSolutions_, std::optional<Network> bNetwork_)
 {
 	// Reset all state
 	ResetSearchState();
@@ -27,8 +29,11 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	// Assign parameters
 	a = &a_;
 	b = &b_;
+	maxSolutions = maxSolutions_;
+	bNetwork = bNetwork_;
 
 	// Compute domains using signatures
+	NetworkSignature aSig{ n }, bSig{ n };
 	aSig.Construct(*a, false);
 	bSig.Construct(*b, false);
 	initialDomains = NetworkSignature::GetDomains(aSig, bSig);
@@ -45,12 +50,17 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	// Run the search
 	try
 	{
-		bool result = Search(initialDomains);
-		return result ? DoesSubsume : DoesntSubsume;
+		Search(initialDomains);
+		return subPerms.empty() ? DoesntSubsume : DoesSubsume;
 	}
 	catch (const SearchLimitReached&)
 	{
 		return Unknown;
+	}
+	catch (const SolutionLimitReached&)
+	{
+		isComplete = false;
+		return subPerms.empty() ? DoesntSubsume : DoesSubsume;
 	}
 }
 
@@ -59,9 +69,14 @@ size_t SubsumptionSolver::GetNumSearches() const
 	return numSearches;
 }
 
-std::vector<Permutation> SubsumptionSolver::GetAllPerms() const
+Permutation SubsumptionSolver::GetPerm() const
 {
-	return validPerms;
+	return subPerms[0];
+}
+
+std::pair<bool, std::vector<Permutation>> SubsumptionSolver::GetPerms() const
+{
+	return { isComplete, subPerms };
 }
 
 bool SubsumptionSolver::SourceUsed(uint8_t src) const
@@ -192,13 +207,22 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains, uint6
 	return refiner.Refine(domains);
 }
 
-bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
+void SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 {
 	// Base case: all destinations assigned
 	if (!std::ranges::contains(perm, Unassigned))
 	{
-		validPerms.push_back(perm);
-		return true;
+		// We know
+		// perm(a)	\subset b
+		// a		\subset perm^-1(b)
+		// We must check if perm^-1 is an output permutation of b
+		// This is the case iff, when written in scatter form, perm^-1 is an output of b
+		// We use gather form, the scatter form of perm^-1 is just perm
+		if (bNetwork && !bNetwork->GetInput(perm)) return;
+
+		subPerms.push_back(perm);
+		if (maxSolutions && subPerms.size() >= maxSolutions) throw SolutionLimitReached{};
+		return;
 	}
 
 	// Check if search limit has been reached
@@ -248,20 +272,17 @@ bool SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 	ResetLUT(dstMask);
 
 	// Recurse into valid assignments
-	bool foundValid = false;
 	for (size_t assignIdx = 0; assignIdx < validSrcs.size(); assignIdx++)
 	{
 		// Make the assignment
 		Assign(validSrcs[assignIdx], dst);
 
-		if (Search(allNewDomains[assignIdx]))
-			foundValid = true;
+		// Search
+		Search(allNewDomains[assignIdx]);
 
 		// Undo the assignment
 		Unassign(dst);
 	}
-
-	return foundValid;
 }
 
 void SubsumptionSolver::ResetSearchState()
@@ -269,5 +290,6 @@ void SubsumptionSolver::ResetSearchState()
 	std::fill(initialDomains.begin(), initialDomains.end(), (1ULL << n) - 1);
 	std::fill(perm.begin(), perm.end(), Unassigned);
 	numSearches = 0;
-	validPerms.clear();
+	isComplete = true;
+	subPerms.clear();
 }

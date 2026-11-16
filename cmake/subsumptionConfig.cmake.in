@@ -1,0 +1,5 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/subsumptionTargets.cmake")
+
+# Add find_package for dependencies here

@@ -6,12 +6,13 @@
 			"hidden": true,
 			"generator": "Ninja",
 			"binaryDir": "${sourceDir}/out/build/${presetName}",
-			"installDir": "${sourceDir}/out/install/${presetName}",
+			"installDir": "C:/sdks/CMakeLibraryTemplate",
 			"cacheVariables": {
 				"CMAKE_C_COMPILER": "C:/Program Files/LLVM/bin/clang.exe",
 				"CMAKE_CXX_COMPILER": "C:/Program Files/LLVM/bin/clang.exe",
 				"WARNINGS": "ON",
-				"SUB_MSVC_STATIC_RUNTIME": "ON"
+				"SUBSUMPTION_MSVC_STATIC_RUNTIME": "ON",
+				"SUBSUMPTION_NO_ITERATOR_DEBUGGING": "OFF"
 			},
 			"condition": {
 				"type": "equals",
@@ -20,8 +21,7 @@
 			},
 			"vendor": {
 				"microsoft.com/VisualStudioSettings/CMake/1.0": {
-					"intelliSenseMode": "windows-clang-x64",
-					"cppStandard": "c++23"
+					"intelliSenseMode": "windows-clang-x64"
 				}
 			}
 		},

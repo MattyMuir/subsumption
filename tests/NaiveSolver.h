@@ -1,7 +1,7 @@
 #pragma once
 #include <sortnetutils.h>
 
-#include "SubsumptionResult.h"
+#include <subsumption.h>
 
 class NaiveSolver
 {

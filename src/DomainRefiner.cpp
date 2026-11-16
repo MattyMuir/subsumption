@@ -44,7 +44,7 @@ bool DomainRefiner::TryAugment(uint8_t src, const std::vector<uint64_t>& domains
 	}
 	FOREACH_END
 
-	return false;
+		return false;
 }
 
 bool DomainRefiner::FindMatching(const std::vector<uint64_t>& domains)
@@ -85,7 +85,7 @@ void DomainRefiner::Visit(uint8_t v)
 		Visit(out);
 	FOREACH_END
 
-	L.push_back(v);
+		L.push_back(v);
 }
 
 void DomainRefiner::Assign(uint8_t u, uint8_t idx)
@@ -115,7 +115,7 @@ void DomainRefiner::ExtractSCCs()
 	}
 }
 
-void DomainRefiner::DoRefine(std::vector<uint64_t>&domains)
+void DomainRefiner::DoRefine(std::vector<uint64_t>& domains)
 {
 	for (uint8_t src = 0; src < n; src++)
 	{
