@@ -35,6 +35,7 @@ project("subsumption")
 add_subdirectory("src")
 
 add_subdirectory("examples")
+add_subdirectory("profile")
 add_subdirectory("testgen")
 
 # === Tests ===
@@ -68,3 +69,15 @@ add_test(NAME net_sym_n10d3 COMMAND tests 19)
 add_test(NAME unit_unsym_n17d3 COMMAND tests 20)
 add_test(NAME unit_unsym_n18d3 COMMAND tests 21)
 add_test(NAME unit_sym_n18d3 COMMAND tests 22)
+
+add_test(NAME set_unsym_n3 COMMAND tests 23)
+add_test(NAME set_unsym_n4 COMMAND tests 24)
+add_test(NAME set_unsym_n5 COMMAND tests 25)
+add_test(NAME set_unsym_n6 COMMAND tests 26)
+add_test(NAME set_unsym_n7 COMMAND tests 27)
+add_test(NAME set_unsym_n8 COMMAND tests 28)
+
+add_test(NAME set_sym_n4 COMMAND tests 29)
+add_test(NAME set_sym_n6 COMMAND tests 30)
+add_test(NAME set_sym_n8 COMMAND tests 31)
+add_test(NAME set_sym_n10 COMMAND tests 32)

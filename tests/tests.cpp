@@ -2,6 +2,8 @@
 #include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <random>
+#include <unordered_set>
 
 #include <subsumption.h>
 
@@ -64,6 +66,41 @@ int UnitTest(uint8_t n, bool symmetric, const std::filesystem::path& dir, Subsum
 	return 0;
 }
 
+std::vector<uint64_t> RandomSet(uint8_t n, size_t size)
+{
+	static std::mt19937_64 gen{ std::random_device{}() };
+	std::uniform_int_distribution<uint64_t> dist{ 0, (1ULL << n) - 1 };
+
+	std::unordered_set<uint64_t> set;
+	while (set.size() < size) set.insert(dist(gen));
+	return { set.begin(), set.end() };
+}
+
+int RandomSetTest(uint8_t n, bool symmetric, size_t numIter)
+{
+	static std::mt19937_64 gen{ std::random_device{}() };
+	std::uniform_int_distribution<size_t> sizeDist{ 1, (1ULL) << n };
+
+	BruteSolver bruteSolver{ n, symmetric };
+	SubsumptionSolver solver{ n, symmetric };
+	for (size_t i = 0; i < numIter; i++)
+	{
+		size_t aSize = sizeDist(gen);
+		size_t bSize = sizeDist(gen);
+		if (aSize > bSize) std::swap(aSize, bSize);
+
+		std::vector<uint64_t> a = RandomSet(n, aSize);
+		std::vector<uint64_t> b = RandomSet(n, bSize);
+
+		SubsumptionResult expected = bruteSolver.Solve(a, b);
+		SubsumptionResult actual = solver.Solve(a, b);
+		if (expected != actual)
+			ERROR("a: {}\n\nb:{}", a, b);
+	}
+
+	return 0;
+}
+
 int main(int argc, char** argv)
 {
 #if 1
@@ -106,6 +143,16 @@ int main(int argc, char** argv)
 	case 20:	return UnitTest(17, false, PROJECT_DIR "/testdata/yes_n17d3unsym", DoesSubsume);
 	case 21:	return UnitTest(18, false, PROJECT_DIR "/testdata/yes_n18d3unsym", DoesSubsume);
 	case 22:	return UnitTest(18, true, PROJECT_DIR "/testdata/yes_n18d3sym", DoesSubsume);
+	case 23:	return RandomSetTest(3, false, 1'000);
+	case 24:	return RandomSetTest(4, false, 1'000);
+	case 25:	return RandomSetTest(5, false, 1'000);
+	case 26:	return RandomSetTest(6, false, 1'000);
+	case 27:	return RandomSetTest(7, false, 1'000);
+	case 28:	return RandomSetTest(8, false, 1'000);
+	case 29:	return RandomSetTest(4, true, 1'000);
+	case 30:	return RandomSetTest(6, true, 1'000);
+	case 31:	return RandomSetTest(8, true, 1'000);
+	case 32:	return RandomSetTest(10, true, 1'000);
 	default: ERROR("Invalid test index");
 	}
 }

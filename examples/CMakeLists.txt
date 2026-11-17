@@ -1,7 +1,7 @@
 # EXECUTABLE PROJECT - example
 
 # === Create Executable ===
-add_executable(example "example.cpp")
+add_executable(example "example.cpp" )
 
 # === Libraries ===
 target_link_libraries(example PRIVATE subsumption)
