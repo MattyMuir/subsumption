@@ -79,7 +79,7 @@ std::vector<uint64_t> RandomSet(uint8_t n, size_t size)
 int RandomSetTest(uint8_t n, bool symmetric, size_t numIter)
 {
 	static std::mt19937_64 gen{ std::random_device{}() };
-	std::uniform_int_distribution<size_t> sizeDist{ 1, (1ULL) << n };
+	std::uniform_int_distribution<size_t> sizeDist{ 1, 1ULL << n };
 
 	BruteSolver bruteSolver{ n, symmetric };
 	SubsumptionSolver solver{ n, symmetric };

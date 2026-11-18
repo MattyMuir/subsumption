@@ -13,6 +13,12 @@ protected:
 	class SearchLimitReached {};
 	class SolutionLimitReached {};
 
+	struct PatternInfo
+	{
+		uint64_t source : 62;
+		uint64_t count : 2; // Stores the number of elements matching this pattern (in unary to avoid overflow)
+	};
+
 public:
 	SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_ = 0);
 
@@ -27,7 +33,7 @@ protected:
 	uint8_t n;
 	bool symmetric;
 	size_t maxSearches;
-	const std::vector<uint64_t>* a, * b;
+	std::vector<uint64_t> a, b;
 	size_t maxSolutions;
 	std::optional<Network> bNetwork;
 
@@ -38,8 +44,7 @@ protected:
 	// === Search State ===
 	Permutation perm;									// Working permutation using the 'gather' convention
 	FastPermutation fastperm;
-	std::vector<std::vector<uint8_t>> patternCounts;	// Counts the number of each pattern, in unary (to avoid overflow)
-	std::vector<std::vector<uint64_t>> patternSources;	// Stores a representative element in b for each pattern
+	std::vector<PatternInfo> patternLUT;
 	size_t numSearches = 0;
 	bool isComplete;									// Specifies whether subPerms contains every possible valid perm
 	std::vector<Permutation> subPerms;					// List of permutations which result in a valid subsumption

@@ -11,14 +11,10 @@
 SubsumptionSolver::SubsumptionSolver(uint8_t n_, bool symmetric_, size_t maxSearches_)
 	: n(n_), symmetric(symmetric_), maxSearches(maxSearches_ ? maxSearches_ : UINT64_MAX),
 	initialDomains(n, (1ULL << n) - 1), refiner(n),
-	perm(n, Unassigned), fastperm(n), patternCounts(n + 1), patternSources(n + 1)
+	perm(n, Unassigned), fastperm(n), patternLUT((n + 1) << n)
 {
-	// Initialize pattern LUTs
-	for (uint64_t bitCount = 0; bitCount <= n; bitCount++)
-	{
-		patternCounts[bitCount].resize(1ULL << n);
-		patternSources[bitCount].resize(1ULL << n);
-	}
+	std::ranges::sort(a, {}, [](uint64_t ax) { return std::popcount(ax); });
+	std::ranges::sort(b, {}, [](uint64_t bx) { return std::popcount(bx); });
 }
 
 SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, const std::vector<uint64_t>& b_, size_t maxSolutions_, std::optional<Network> bNetwork_)
@@ -27,15 +23,15 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	ResetSearchState();
 
 	// Assign parameters
-	a = &a_;
-	b = &b_;
+	a = a_;
+	b = b_;
 	maxSolutions = maxSolutions_;
 	bNetwork = bNetwork_;
 
 	// Compute domains using signatures
 	NetworkSignature aSig{ n }, bSig{ n };
-	aSig.Construct(*a, false);
-	bSig.Construct(*b, false);
+	aSig.Construct(a, false);
+	bSig.Construct(b, false);
 	initialDomains = NetworkSignature::GetDomains(aSig, bSig);
 
 	// Exploit symmetry in domains
@@ -161,41 +157,47 @@ uint64_t SubsumptionSolver::GetDestMask() const
 
 void SubsumptionSolver::BuildLUT(uint64_t dstMask)
 {
+	size_t lutStride = 1ULL << std::popcount(dstMask);
+
 	// Insert elements of b into the LUTs
-	for (uint64_t bx : *b)
+	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
 		uint64_t pattern = _pext_u64(bx, dstMask);
-		uint8_t& patternCount = patternCounts[bitCount][pattern];
-		patternCount = (patternCount << 1) | 1; // Unary increment to avoid overflow
-		patternSources[bitCount][pattern] = bx;
+		PatternInfo& patternInfo = patternLUT[pattern + lutStride * bitCount];
+		patternInfo.count = (patternInfo.count << 1) | 1; // Unary increment to avoid overflow
+		patternInfo.source = bx;
 	}
 }
 
 void SubsumptionSolver::ResetLUT(uint64_t dstMask)
 {
+	size_t lutStride = 1ULL << std::popcount(dstMask);
+
 	// Reset the LUTs
-	for (uint64_t bx : *b)
+	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		patternCounts[bitCount][_pext_u64(bx, dstMask)] = 0;
+		uint64_t pattern = _pext_u64(bx, dstMask);
+		patternLUT[pattern + lutStride * bitCount] = {0, 0};
 	}
 }
 
 bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains, uint64_t dstMask)
 {
 	// Check if every element of 'a' has a matching pattern
-	for (uint64_t ax : *a)
+	size_t lutStride = 1ULL << std::popcount(dstMask);
+	for (uint64_t ax : a)
 	{
 		uint64_t bitCount = std::popcount(ax);
 		uint64_t pattern = _pext_u64(fastperm(ax), dstMask);
-		uint8_t patternCount = patternCounts[bitCount][pattern];
+		PatternInfo patternInfo = patternLUT[pattern + lutStride * bitCount];
 
-		if (!patternCount) return false;
+		if (!patternInfo.count) return false;
 
 		// If this element in 'a' has a unique remaining element in 'b' that it can map to, filter the domains
-		if (patternCount == 1)
-			FilterDomains(domains, ax, patternSources[bitCount][pattern]);
+		if (patternInfo.count == 1)
+			FilterDomains(domains, ax, patternInfo.source);
 	}
 
 	// Exploit symmetry in domains
@@ -233,9 +235,9 @@ void SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 	uint8_t dst = PickBranchDest(domains);
 
 	// Build the LUT
-	uint64_t newDstMask = 1ULL << dst;
-	if (symmetric) newDstMask |= 1ULL << (n - 1 - dst);
-	uint64_t dstMask = GetDestMask() | newDstMask;
+	uint64_t newDstBits = 1ULL << dst;
+	if (symmetric) newDstBits |= 1ULL << (n - 1 - dst);
+	uint64_t dstMask = GetDestMask() | newDstBits;
 	BuildLUT(dstMask);
 
 	// Determine which choices of src produce valid partial permutations
@@ -253,7 +255,7 @@ void SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 		// Prepare new domains for this assignment
 		std::vector<uint64_t> newDomains{ domains };
 		for (uint8_t otherSrc = 0; otherSrc < n; otherSrc++)
-			newDomains[otherSrc] &= ~newDstMask;
+			newDomains[otherSrc] &= ~newDstBits;
 		newDomains[src] = 1ULL << dst;
 		if (symmetric) newDomains[n - 1 - src] = 1ULL << (n - 1 - dst);
 

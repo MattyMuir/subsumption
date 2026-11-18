@@ -58,7 +58,6 @@ void Profile(std::vector<Network>& allPrefixes)
 	}
 
 	std::println("{:.5f}", totalTime);
-	//std::println("Num LUTs: {}", solver.GetNumLUTs());
 }
 
 int main()
