@@ -7,11 +7,6 @@
 
 #include "Timer.h"
 
-void Profile()
-{
-
-}
-
 std::vector<Network> ParsePrefixFile(const std::string& filepath)
 {
 	std::ifstream file{ filepath };
