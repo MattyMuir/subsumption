@@ -17,6 +17,12 @@ auto prefix##t5c = obj.Get(T5c);
 NetworkSignature::NetworkSignature(uint8_t n_)
 	: n(n_) {}
 
+static inline void AddBits(uint64_t* dst, uint64_t x, uint64_t n)
+{
+	for (uint64_t i = 0; i < n; i++)
+		dst[i] += (x >> i) & 1ULL;
+}
+
 void NetworkSignature::Construct(const std::vector<uint64_t>& outputs, bool sorted_)
 {
 	// Allocate and zero-initialize memory
@@ -32,22 +38,29 @@ void NetworkSignature::Construct(const std::vector<uint64_t>& outputs, bool sort
 	for (uint64_t x : outputs)
 	{
 		uint64_t cluster = std::popcount(x);
-		popcountSum += cluster;
 		t2[cluster]++;
 		t3z[cluster] |= ~x;
 		t3o[cluster] |= x;
 
-		// Loop over every set bit
-		for (uint8_t i = 0; i < cluster; i++)
-		{
-			uint64_t bi = std::countr_zero(x);
-			x &= x - 1;
+		// Increment t5c for all set bits in x
+		AddBits(t5c.data() + cluster * n, x, n);
+	}
 
-			t5[bi]++;
-			t6[bi] += cluster;
-			t5c[cluster * n + bi]++;
+	// Calculate t5 and t6 from t5c
+	for (uint64_t cluster = 0; cluster <= n; cluster++)
+	{
+		for (uint64_t bi = 0; bi < n; bi++)
+		{
+			t5[bi] += t5c[cluster * n + bi];
+			t6[bi] += cluster * t5c[cluster * n + bi];
 		}
 	}
+
+	// Calculate popcountSum from t2
+	for (uint64_t cluster = 0; cluster <= n; cluster++)
+		popcountSum += cluster * t2[cluster];
+
+	// Make t3o and t3z counts instead of masks
 	for (uint8_t cluster = 0; cluster <= n; cluster++)
 	{
 		t3o[cluster] = std::popcount(t3o[cluster]);
@@ -120,6 +133,36 @@ bool NetworkSignature::operator>(const NetworkSignature& other) const
 	return false;
 }
 
+// Returns a mask with zeros when (a > b)
+static inline uint64_t CompMask(uint64_t a, std::span<const uint64_t> b)
+{
+	size_t n = b.size();
+
+	uint64_t mask = 0;
+	for (size_t i = 0; i < n; i++)
+	{
+		uint64_t bit = (a > b[i]);
+		mask |= bit << i;
+	}
+
+	return ~mask;
+}
+
+// Returns a mask with zeros when (aOff - a > bOff - b)
+static inline uint64_t CompMaskInv(uint64_t a, std::span<const uint64_t> b, uint64_t aOff, uint64_t bOff)
+{
+	size_t n = b.size();
+
+	uint64_t mask = 0;
+	for (size_t i = 0; i < n; i++)
+	{
+		uint64_t bit = ((aOff - a) > (bOff - b[i]));
+		mask |= bit << i;
+	}
+
+	return ~mask;
+}
+
 std::vector<uint64_t> NetworkSignature::GetDomains(const NetworkSignature& src, const NetworkSignature& dst)
 {
 	assert(!src.sorted && !dst.sorted);
@@ -132,24 +175,21 @@ std::vector<uint64_t> NetworkSignature::GetDomains(const NetworkSignature& src, 
 	std::vector<uint64_t> domains(n, (1ULL << n) - 1);
 	for (uint8_t src = 0; src < n; src++)
 	{
-		for (uint8_t dst = 0; dst < n; dst++)
+		// T5
+		domains[src] &= CompMask(srct5[src], dstt5);
+		domains[src] &= CompMaskInv(srct5[src], dstt5, srcnumOutputs, dstnumOutputs);
+
+		// T6
+		domains[src] &= CompMask(srct6[src], dstt6);
+		domains[src] &= CompMaskInv(srct6[src], dstt6, srcpopcountSum, dstpopcountSum);
+
+		// T5c
+		for (uint8_t cluster = 0; cluster <= n; cluster++)
 		{
-			uint64_t clearDst = ~(1ULL << dst);
-
-			// T5
-			if (srct5[src] > dstt5[dst])									domains[src] &= clearDst;
-			if (srcnumOutputs - srct5[src] > dstnumOutputs - dstt5[dst])	domains[src] &= clearDst;
-
-			// T6
-			if (srct6[src] > dstt6[dst])									domains[src] &= clearDst;
-			if (srcpopcountSum - srct6[src] > dstpopcountSum - dstt6[dst])	domains[src] &= clearDst;
-
-			// T5c
-			for (uint8_t cluster = 0; cluster <= n; cluster++)
-			{
-				if (srct5c[cluster * n + src] > dstt5c[cluster * n + dst])										domains[src] &= clearDst;
-				if (srct2[cluster] - srct5c[cluster * n + src] > dstt2[cluster] - dstt5c[cluster * n + dst])	domains[src] &= clearDst;
-			}
+			std::span<const uint64_t> srcCluster = srct5c.subspan(cluster * n, n);
+			std::span<const uint64_t> dstCluster = dstt5c.subspan(cluster * n, n);
+			domains[src] &= CompMask(srcCluster[src], dstCluster);
+			domains[src] &= CompMaskInv(srcCluster[src], dstCluster, srct2[cluster], dstt2[cluster]);
 		}
 	}
 
