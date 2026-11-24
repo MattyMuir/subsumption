@@ -9,7 +9,7 @@
 
 #include "BruteSolver.h"
 
-#define ERROR(fmt, ...) { std::println(stderr, fmt, __VA_ARGS__); return 1; }
+#define ERROR(...) { std::println(stderr, __VA_ARGS__); return 1; }
 
 int RandomNetworksTest(uint8_t n, size_t depth, bool symmetric, size_t numIter)
 {
