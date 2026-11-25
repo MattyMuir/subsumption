@@ -155,6 +155,15 @@ uint64_t SubsumptionSolver::GetDestMask() const
 	return dstMask;
 }
 
+static inline uint64_t GetPattern(uint64_t x, uint64_t dstMask)
+{
+#if 0
+	return _pext_u64(x, dstMask);
+#else
+	return x & dstMask;
+#endif
+}
+
 void SubsumptionSolver::BuildLUT(uint64_t dstMask)
 {
 	size_t lutStride = 1ULL << std::popcount(dstMask);
@@ -163,7 +172,7 @@ void SubsumptionSolver::BuildLUT(uint64_t dstMask)
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		uint64_t pattern = _pext_u64(bx, dstMask);
+		uint64_t pattern = GetPattern(bx, dstMask);
 		PatternInfo& patternInfo = patternLUT[pattern + lutStride * bitCount];
 		patternInfo.count = (patternInfo.count << 1) | 1; // Unary increment to avoid overflow
 		patternInfo.source = bx;
@@ -178,7 +187,7 @@ void SubsumptionSolver::ResetLUT(uint64_t dstMask)
 	for (uint64_t bx : b)
 	{
 		uint64_t bitCount = std::popcount(bx);
-		uint64_t pattern = _pext_u64(bx, dstMask);
+		uint64_t pattern = GetPattern(bx, dstMask);
 		patternLUT[pattern + lutStride * bitCount] = {0, 0};
 	}
 }
@@ -190,7 +199,7 @@ bool SubsumptionSolver::IsValidPermutation(std::vector<uint64_t>& domains, uint6
 	for (uint64_t ax : a)
 	{
 		uint64_t bitCount = std::popcount(ax);
-		uint64_t pattern = _pext_u64(fastperm(ax), dstMask);
+		uint64_t pattern = GetPattern(fastperm(ax), dstMask);
 		PatternInfo patternInfo = patternLUT[pattern + lutStride * bitCount];
 
 		if (!patternInfo.count) return false;
