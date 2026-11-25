@@ -2,6 +2,7 @@
 #include <random>
 #include <unordered_set>
 #include <fstream>
+#include <algorithm>
 
 #include <subsumption.h>
 
@@ -38,7 +39,7 @@ void Profile(std::vector<Network>& allPrefixes)
 	std::vector<uint64_t> a = LoadUnextendable(PROJECT_DIR "/profiledata/unextendable.txt");
 	
 	static std::mt19937_64 gen{ 0 };
-	std::ranges::shuffle(allPrefixes, gen);
+	std::shuffle(allPrefixes.begin(), allPrefixes.end(), gen);
 	
 	double totalTime = 0;
 	SubsumptionSolver solver{ n, symmetric };

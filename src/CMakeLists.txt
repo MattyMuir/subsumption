@@ -5,7 +5,7 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 # === Create Library ===
-add_library(subsumption "subsumptionSolver.h" "subsumptionSolver.cpp" "DomainRefiner.h" "DomainRefiner.cpp" "NetworkSignature.h" "NetworkSignature.cpp" "subsumptionResult.h")
+add_library(subsumption "SubsumptionSolver.h" "SubsumptionSolver.cpp" "DomainRefiner.h" "DomainRefiner.cpp" "NetworkSignature.h" "NetworkSignature.cpp" "SubsumptionResult.h")
 
 # === Link Libraries ===
 find_package(sortnetutils REQUIRED)
