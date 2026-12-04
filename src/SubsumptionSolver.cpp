@@ -44,19 +44,15 @@ SubsumptionResult SubsumptionSolver::Solve(const std::vector<uint64_t>& a_, cons
 	if (!validDomains) return DoesntSubsume;
 
 	// Run the search
-	try
+	Search(initialDomains);
+
+	switch (stopReason)
 	{
-		Search(initialDomains);
+	case StopReason::Complete:
+	case StopReason::SolutionLimit:
 		return subPerms.empty() ? DoesntSubsume : DoesSubsume;
-	}
-	catch (const SearchLimitReached&)
-	{
+	case StopReason::SearchLimit:
 		return Unknown;
-	}
-	catch (const SolutionLimitReached&)
-	{
-		isComplete = false;
-		return subPerms.empty() ? DoesntSubsume : DoesSubsume;
 	}
 }
 
@@ -72,6 +68,7 @@ Permutation SubsumptionSolver::GetPerm() const
 
 std::pair<bool, std::vector<Permutation>> SubsumptionSolver::GetPerms() const
 {
+	bool isComplete = (stopReason != StopReason::SolutionLimit);
 	return { isComplete, subPerms };
 }
 
@@ -232,13 +229,17 @@ void SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 		if (bNetwork && !bNetwork->GetInput(perm)) return;
 
 		subPerms.push_back(perm);
-		if (maxSolutions && subPerms.size() >= maxSolutions) throw SolutionLimitReached{};
+		if (maxSolutions && subPerms.size() >= maxSolutions)
+			stopReason = StopReason::SolutionLimit;
 		return;
 	}
 
 	// Check if search limit has been reached
 	if (++numSearches >= maxSearches)
-		throw SearchLimitReached{};
+	{
+		stopReason = StopReason::SearchLimit;
+		return;
+	}
 
 	// Choose a branching destination
 	uint8_t dst = PickBranchDest(domains);
@@ -290,6 +291,7 @@ void SubsumptionSolver::Search(const std::vector<uint64_t>& domains)
 
 		// Search
 		Search(allNewDomains[assignIdx]);
+		if (stopReason != StopReason::Complete) return;
 
 		// Undo the assignment
 		Unassign(dst);
@@ -301,6 +303,6 @@ void SubsumptionSolver::ResetSearchState()
 	std::fill(initialDomains.begin(), initialDomains.end(), (1ULL << n) - 1);
 	std::fill(perm.begin(), perm.end(), Unassigned);
 	numSearches = 0;
-	isComplete = true;
+	stopReason = StopReason::Complete;
 	subPerms.clear();
 }

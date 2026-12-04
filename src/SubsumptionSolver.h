@@ -10,8 +10,12 @@ protected:
 	// Use '63' as the placeholder so that shifting by this value is not UB
 	static constexpr uint8_t Unassigned = 63;
 
-	class SearchLimitReached {};
-	class SolutionLimitReached {};
+	enum class StopReason
+	{
+		Complete,
+		SearchLimit,
+		SolutionLimit
+	};
 
 	struct PatternInfo
 	{
@@ -46,7 +50,7 @@ protected:
 	FastPermutation fastperm;
 	std::vector<PatternInfo> patternLUT;
 	size_t numSearches = 0;
-	bool isComplete;									// Specifies whether subPerms contains every possible valid perm
+	StopReason stopReason;
 	std::vector<Permutation> subPerms;					// List of permutations which result in a valid subsumption
 
 	bool SourceUsed(uint8_t src) const;
